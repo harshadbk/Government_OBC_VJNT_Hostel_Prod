@@ -213,9 +213,9 @@ npm run dev
 | `/api/lost-found/:id/responses` | `POST` | Student | Privately message the student who posted an item |
 | `/api/lost-found/:id/responses/:responseId` | `PATCH` | Post owner / response author | Mark a response contacted or declined, or withdraw it |
 | `/api/lost-found/mine` | `GET` | Student | View your posts, received messages, and responses |
-| `/api/lost-found/:id/status` | `PATCH` | Post owner | Mark an item returned, close, or reopen its post |
+| `/api/lost-found/:id/status` | `PATCH` | Post owner | Mark an item returned (optionally linking the response involved), close, or reopen its post |
 | `/api/lost-found/admin/all` | `GET` | Admin | View filtered posts and Lost & Found activity totals |
-| `/api/lost-found/admin/:id` | `GET` | Admin | View one post's response history without private contact details |
+| `/api/lost-found/admin/:id` | `GET` | Admin | View who posted, matched return responders, and response history without private contact details |
 
 ---
 

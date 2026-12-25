@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiCalendar, FiMapPin, FiMessageSquare, FiPackage, FiRefreshCcw, FiSearch, FiX } from 'react-icons/fi';
+import { FiCalendar, FiClock, FiMapPin, FiMessageSquare, FiPackage, FiRefreshCcw, FiSearch, FiX } from 'react-icons/fi';
 import Sidebar from '../components/Sidebar';
 import toast from '../utils/toast';
 import '../css/LostFoundActivity.css';
@@ -42,6 +42,8 @@ export default function LostFoundActivity({ onLogout }) {
   const [selectedItem, setSelectedItem] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const navigate = useNavigate();
+  const dialogRef = useRef(null);
+  const activityButtonRef = useRef(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -55,7 +57,6 @@ export default function LostFoundActivity({ onLogout }) {
       }
 
       setLoading(true);
-      if (refreshKey > 0) setRefreshing(true);
       try {
         const params = new URLSearchParams({
           type: typeFilter,
@@ -108,6 +109,13 @@ export default function LostFoundActivity({ onLogout }) {
       setSelectedItem(null);
       return undefined;
     }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialogRef.current?.focus();
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setSelectedId(null);
+    };
+    document.addEventListener('keydown', closeOnEscape);
     let isMounted = true;
     const controller = new AbortController();
     const loadDetails = async () => {
@@ -140,6 +148,9 @@ export default function LostFoundActivity({ onLogout }) {
     return () => {
       isMounted = false;
       controller.abort();
+      document.removeEventListener('keydown', closeOnEscape);
+      document.body.style.overflow = previousOverflow;
+      if (activityButtonRef.current?.isConnected) activityButtonRef.current.focus();
     };
   }, [selectedId, navigate, onLogout]);
 
@@ -148,8 +159,24 @@ export default function LostFoundActivity({ onLogout }) {
     setPage(1);
   };
 
+  const resetFilters = () => {
+    setTypeFilter('All');
+    setStatusFilter('All');
+    setSearch('');
+    setPage(1);
+  };
+
+  const openActivity = (event, itemId) => {
+    activityButtonRef.current = event.currentTarget;
+    setSelectedItem(null);
+    setSelectedId(itemId);
+  };
+
   const statusCounts = stats.byStatus || {};
   const typeCounts = stats.byType || {};
+  const hasActiveFilters = Boolean(search.trim() || typeFilter !== 'All' || statusFilter !== 'All');
+  const firstVisible = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const lastVisible = Math.min(page * PAGE_SIZE, total);
 
   return (
     <div className="dashboard-shell admin-dashboard-shell">
@@ -162,7 +189,7 @@ export default function LostFoundActivity({ onLogout }) {
             <p className="lf-admin-sub">Review lost and found posts and their response history.</p>
           </div>
           <div className="topbar-actions">
-            <button className="secondary-btn" onClick={() => setRefreshKey((value) => value + 1)} disabled={refreshing}>
+            <button className="secondary-btn" onClick={() => { setRefreshing(true); setRefreshKey((value) => value + 1); }} disabled={refreshing}>
               <FiRefreshCcw className={refreshing ? 'lf-admin-spin' : ''} />
               {refreshing ? 'Refreshing…' : 'Refresh'}
             </button>
@@ -170,11 +197,48 @@ export default function LostFoundActivity({ onLogout }) {
         </header>
 
         <section className="lf-admin-stats" aria-label="Lost and found totals">
-          <article><span>Total posts</span><strong>{stats.total || 0}</strong></article>
-          <article><span>Open</span><strong className="open">{statusCounts.Open || 0}</strong></article>
-          <article><span>Returned</span><strong className="returned">{statusCounts.Returned || 0}</strong></article>
-          <article><span>Closed</span><strong>{statusCounts.Closed || 0}</strong></article>
-          <article><span>Lost / Found</span><strong>{typeCounts.Lost || 0} / {typeCounts.Found || 0}</strong></article>
+          <button
+            className={`lf-admin-stat ${typeFilter === 'All' && statusFilter === 'All' ? 'selected' : ''}`}
+            onClick={() => { setTypeFilter('All'); setStatusFilter('All'); setPage(1); }}
+            aria-pressed={typeFilter === 'All' && statusFilter === 'All'}
+          >
+            <span>Total posts</span><strong>{stats.total || 0}</strong>
+          </button>
+          <button
+            className={`lf-admin-stat ${typeFilter === 'All' && statusFilter === 'Open' ? 'selected' : ''}`}
+            onClick={() => { setTypeFilter('All'); setStatusFilter('Open'); setPage(1); }}
+            aria-pressed={typeFilter === 'All' && statusFilter === 'Open'}
+          >
+            <span>Open</span><strong className="open">{statusCounts.Open || 0}</strong>
+          </button>
+          <button
+            className={`lf-admin-stat ${typeFilter === 'All' && statusFilter === 'Returned' ? 'selected' : ''}`}
+            onClick={() => { setTypeFilter('All'); setStatusFilter('Returned'); setPage(1); }}
+            aria-pressed={typeFilter === 'All' && statusFilter === 'Returned'}
+          >
+            <span>Returned</span><strong className="returned">{statusCounts.Returned || 0}</strong>
+          </button>
+          <button
+            className={`lf-admin-stat ${typeFilter === 'All' && statusFilter === 'Closed' ? 'selected' : ''}`}
+            onClick={() => { setTypeFilter('All'); setStatusFilter('Closed'); setPage(1); }}
+            aria-pressed={typeFilter === 'All' && statusFilter === 'Closed'}
+          >
+            <span>Closed</span><strong>{statusCounts.Closed || 0}</strong>
+          </button>
+          <button
+            className={`lf-admin-stat ${typeFilter === 'Lost' ? 'selected' : ''}`}
+            onClick={() => { setTypeFilter('Lost'); setStatusFilter('All'); setPage(1); }}
+            aria-pressed={typeFilter === 'Lost'}
+          >
+            <span>Lost reports</span><strong>{typeCounts.Lost || 0}</strong>
+          </button>
+          <button
+            className={`lf-admin-stat ${typeFilter === 'Found' ? 'selected' : ''}`}
+            onClick={() => { setTypeFilter('Found'); setStatusFilter('All'); setPage(1); }}
+            aria-pressed={typeFilter === 'Found'}
+          >
+            <span>Found reports</span><strong>{typeCounts.Found || 0}</strong>
+          </button>
         </section>
 
         <section className="panel-card lf-admin-panel">
@@ -200,12 +264,24 @@ export default function LostFoundActivity({ onLogout }) {
               <option value="Closed">Closed</option>
             </select>
           </div>
-          <p className="lf-admin-count">Showing {items.length} of {total} posts</p>
+          <div className="lf-admin-results">
+            <p className="lf-admin-count" aria-live="polite">
+              {loading ? 'Updating posts…' : `Showing ${firstVisible}-${lastVisible} of ${total} posts`}
+            </p>
+            {hasActiveFilters && (
+              <button className="lf-admin-clear-filters" onClick={resetFilters}>Clear filters</button>
+            )}
+          </div>
 
           {loading ? (
             <p className="lf-admin-empty">Loading Lost &amp; Found activity…</p>
           ) : items.length === 0 ? (
-            <p className="lf-admin-empty">No posts match these filters.</p>
+            <div className="lf-admin-empty">
+              <FiPackage />
+              <strong>No posts found</strong>
+              <span>{hasActiveFilters ? 'Try changing your search or filters.' : 'Lost and found posts will appear here.'}</span>
+              {hasActiveFilters && <button className="secondary-btn" onClick={resetFilters}>Clear filters</button>}
+            </div>
           ) : (
             <div className="lf-admin-list">
               {items.map((item) => (
@@ -220,14 +296,14 @@ export default function LostFoundActivity({ onLogout }) {
                     <p className="lf-admin-description">{item.description}</p>
                     <div className="lf-admin-meta">
                       <span><FiMapPin /> {item.location}</span>
-                      <span><FiCalendar /> {formatDate(item.dateOccurred)}</span>
+                      <span><FiCalendar /> Occurred {formatDate(item.dateOccurred)}</span>
                       <span>Posted by {item.posterName}</span>
-                      <span>{formatDate(item.createdAt, true)}</span>
+                      <span><FiClock /> Posted {formatDate(item.createdAt, true)}</span>
                     </div>
                   </div>
                   <div className="lf-admin-item-actions">
                     <span><FiMessageSquare /> {item.responseCount} response{item.responseCount === 1 ? '' : 's'}</span>
-                    <button className="secondary-btn" onClick={() => setSelectedId(item.id)}>View activity</button>
+                    <button className="secondary-btn" onClick={(event) => openActivity(event, item.id)}>View activity</button>
                   </div>
                 </article>
               ))}
@@ -246,7 +322,15 @@ export default function LostFoundActivity({ onLogout }) {
 
       {selectedId && (
         <div className="lf-admin-overlay" onClick={() => setSelectedId(null)}>
-          <section className="lf-admin-modal" role="dialog" aria-modal="true" aria-labelledby="lf-admin-detail-title" onClick={(event) => event.stopPropagation()}>
+          <section
+            className="lf-admin-modal"
+            ref={dialogRef}
+            tabIndex="-1"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lf-admin-detail-title"
+            onClick={(event) => event.stopPropagation()}
+          >
             <header className="lf-admin-modal-header">
               <div>
                 <p className="eyebrow">Post activity</p>
@@ -264,11 +348,43 @@ export default function LostFoundActivity({ onLogout }) {
                   <span>{selectedItem.category}</span>
                   <span><FiMapPin /> {selectedItem.location}</span>
                   <span>Posted by {selectedItem.posterName}</span>
+                  <span><FiCalendar /> Occurred {formatDate(selectedItem.dateOccurred)}</span>
+                  <span><FiClock /> Posted {formatDate(selectedItem.createdAt, true)}</span>
                 </div>
                 <p className="lf-admin-detail-description">{selectedItem.description}</p>
-                <h3>Responses ({selectedItem.responses.length})</h3>
+                {selectedItem.status === 'Returned' && (
+                  <section className="lf-admin-return-details" aria-label="Return details">
+                    <h3>Return details</h3>
+                    <p>
+                      <strong>Found by:</strong>{' '}
+                      {selectedItem.type === 'Found'
+                        ? selectedItem.posterName
+                        : selectedItem.returnResponderName || 'Not linked to a response'}
+                    </p>
+                    <p>
+                      <strong>Returned by:</strong>{' '}
+                      {selectedItem.type === 'Found'
+                        ? selectedItem.posterName
+                        : selectedItem.returnResponderName || 'Not recorded'}
+                    </p>
+                    <p>
+                      <strong>Returned to:</strong>{' '}
+                      {selectedItem.type === 'Lost'
+                        ? selectedItem.posterName
+                        : selectedItem.returnResponderName || 'Not linked to a response'}
+                    </p>
+                    <p>
+                      <strong>Confirmed by:</strong> {selectedItem.returnConfirmedByName || selectedItem.posterName}
+                      {selectedItem.returnedAt && <> · {formatDate(selectedItem.returnedAt, true)}</>}
+                    </p>
+                  </section>
+                )}
+                <div className="lf-admin-response-heading">
+                  <h3>Response history</h3>
+                  <span>{selectedItem.responses.length} response{selectedItem.responses.length === 1 ? '' : 's'}</span>
+                </div>
                 {selectedItem.responses.length === 0 ? (
-                  <p className="lf-admin-empty">No responses have been sent for this post.</p>
+                  <p className="lf-admin-empty lf-admin-no-responses">No responses have been sent for this post yet.</p>
                 ) : (
                   <div className="lf-admin-responses">
                     {selectedItem.responses.map((response) => (
@@ -276,6 +392,7 @@ export default function LostFoundActivity({ onLogout }) {
                         <div>
                           <strong>{response.responderName}</strong>
                           <span className={`lf-admin-response-status ${response.status.toLowerCase()}`}>{response.status}</span>
+                          {response.isReturnMatch && <span className="lf-admin-response-match">Return match</span>}
                         </div>
                         <p>{response.message}</p>
                         <time>{formatDate(response.createdAt, true)}</time>
@@ -283,6 +400,7 @@ export default function LostFoundActivity({ onLogout }) {
                     ))}
                   </div>
                 )}
+                <p className="lf-admin-privacy-note">Private contact details are not shown in this activity view.</p>
               </div>
             ) : (
               <p className="lf-admin-empty">This post could not be loaded.</p>

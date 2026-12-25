@@ -54,6 +54,16 @@ const lostFoundItemSchema = new mongoose.Schema({
   returnedAt: {
     type: Date,
     default: null
+  },
+  returnResponseId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'LostFoundResponse',
+    default: null
+  },
+  returnConfirmedById: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
   }
 }, {
   timestamps: true

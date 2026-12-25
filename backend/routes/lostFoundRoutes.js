@@ -230,16 +230,23 @@ router.get('/admin/:id', adminAuth, async (req, res) => {
       .populate('responderId', 'fullName username')
       .sort({ createdAt: -1 })
       .lean();
+    const matchedResponse = responses.find(
+      (response) => response._id.toString() === item.returnResponseId?.toString()
+    );
 
     res.json({
       success: true,
       item: {
         ...formatItem(item),
+        returnConfirmedByName: item.returnConfirmedById ? item.posterName : null,
+        returnResponderName: matchedResponse?.responderId?.fullName ||
+          matchedResponse?.responderId?.username || null,
         responses: responses.map((response) => ({
           id: response._id.toString(),
           message: response.message,
           status: response.status,
           responderName: response.responderId?.fullName || response.responderId?.username || 'Resident student',
+          isReturnMatch: response._id.toString() === item.returnResponseId?.toString(),
           createdAt: response.createdAt
         }))
       }
@@ -410,9 +417,15 @@ router.patch('/:id/status', authMiddleware, async (req, res) => {
     if (!student) {
       return res.status(403).json({ message: 'A resident student account is required.' });
     }
-    const { status } = req.body || {};
+    const { status, responseId } = req.body || {};
     if (!ITEM_STATUSES.includes(status)) {
       return res.status(400).json({ message: 'Status must be Open, Returned, or Closed.' });
+    }
+    if (responseId && status !== 'Returned') {
+      return res.status(400).json({ message: 'A response can only be selected when marking a post returned.' });
+    }
+    if (responseId && invalidId(responseId)) {
+      return res.status(400).json({ message: 'Invalid response ID.' });
     }
     const item = await LostFoundItem.findOne({ _id: req.params.id, posterId: student._id });
     if (!item) return res.status(404).json({ message: 'Your Lost & Found post was not found.' });
@@ -421,9 +434,27 @@ router.patch('/:id/status', authMiddleware, async (req, res) => {
       return res.status(409).json({ message: 'That status change is not allowed for this post.' });
     }
 
+    if (responseId) {
+      const matchingResponse = await LostFoundResponse.exists({
+        _id: responseId,
+        itemId: item._id,
+        status: { $in: ['Pending', 'Contacted'] }
+      });
+      if (!matchingResponse) {
+        return res.status(400).json({ message: 'Choose an active response for this post.' });
+      }
+    }
+
     const updatedItem = await LostFoundItem.findOneAndUpdate(
       { _id: item._id, posterId: student._id, status: item.status },
-      { $set: { status, returnedAt: status === 'Returned' ? new Date() : null } },
+      {
+        $set: {
+          status,
+          returnedAt: status === 'Returned' ? new Date() : null,
+          returnResponseId: status === 'Returned' ? responseId || null : null,
+          returnConfirmedById: status === 'Returned' ? student._id : null
+        }
+      },
       { new: true, runValidators: true }
     );
     if (!updatedItem) {

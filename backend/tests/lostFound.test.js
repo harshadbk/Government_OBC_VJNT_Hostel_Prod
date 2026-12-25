@@ -16,6 +16,8 @@ test('lost and found posts require details and default to open', () => {
 
   assert.equal(item.status, 'Open');
   assert.equal(item.category, 'Other');
+  assert.equal(item.returnResponseId, null);
+  assert.equal(item.returnConfirmedById, null);
   assert.equal(item.validateSync(), undefined);
 });
 

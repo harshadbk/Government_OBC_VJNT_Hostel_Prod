@@ -143,12 +143,12 @@ export default function LostFound({ user, token }) {
     }
   };
 
-  const updatePostStatus = async (itemId, status) => {
+  const updatePostStatus = async (itemId, status, responseId) => {
     try {
       const res = await fetch(`${apiBaseUrl}/api/lost-found/${itemId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ status })
+        body: JSON.stringify({ status, ...(responseId ? { responseId } : {}) })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Failed to update this post.');
@@ -335,13 +335,28 @@ export default function LostFound({ user, token }) {
                           <button className="lost-found-primary" onClick={() => updateResponseStatus(item.id, response.id, 'Contacted')}>Mark contacted</button>
                         </div>
                       )}
+                      {item.status === 'Open' && ['Pending', 'Contacted'].includes(response.status) && (
+                        <div className="lost-found-actions">
+                          <button
+                            className="lost-found-primary"
+                            onClick={() => updatePostStatus(item.id, 'Returned', response.id)}
+                            aria-label={`Mark ${item.title} returned with ${response.responderName}`}
+                          >
+                            <FiCheckCircle /> Mark returned with this student
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                   <div className="lost-found-actions">
                     {item.status === 'Open' && (
                       <>
                         <button className="lost-found-secondary" onClick={() => updatePostStatus(item.id, 'Closed')}>Close post</button>
-                        <button className="lost-found-primary" onClick={() => updatePostStatus(item.id, 'Returned')}><FiCheckCircle /> Mark returned</button>
+                        <button className="lost-found-primary" onClick={() => updatePostStatus(item.id, 'Returned')}>
+                          <FiCheckCircle /> {item.responses.some((response) => ['Pending', 'Contacted'].includes(response.status))
+                            ? 'Mark returned without a response'
+                            : 'Mark returned'}
+                        </button>
                       </>
                     )}
                     {item.status === 'Closed' && <button className="lost-found-secondary" onClick={() => updatePostStatus(item.id, 'Open')}>Reopen post</button>}
