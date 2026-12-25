@@ -19,6 +19,7 @@ import mcpHistoryRoutes from './routes/mcpHistoryRoutes.js';
 import User from './models/User.js';
 import Document from './models/Document.js';
 import { initSocket } from './socket/socketHandler.js';
+import { startAttendanceAutoFillScheduler } from './utils/attendanceAutoFill.js';
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -103,6 +104,7 @@ mongoose.connect(process.env.MONGODB_URI, {
     console.log('Connected to MongoDB');
     await ensureUsernameIndex();
     await ensureDocumentIndexes();
+    startAttendanceAutoFillScheduler();
     startServer();
   })
   .catch((error) => {

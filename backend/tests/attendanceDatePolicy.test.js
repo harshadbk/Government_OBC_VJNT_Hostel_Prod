@@ -25,6 +25,6 @@ test('attendance date follows IST when the server is still on the previous UTC d
 test('attendance window honors the configured IST start and end minutes', () => {
   assert.equal(isAttendanceWindowOpen(new Date('2026-12-26T14:29:00.000Z')), false);
   assert.equal(isAttendanceWindowOpen(new Date('2026-12-26T14:30:00.000Z')), true);
-  assert.equal(isAttendanceWindowOpen(new Date('2026-12-26T20:30:00.000Z')), true);
-  assert.equal(isAttendanceWindowOpen(new Date('2026-12-26T20:31:00.000Z')), false);
+  assert.equal(isAttendanceWindowOpen(new Date('2026-12-26T18:29:00.000Z')), true);
+  assert.equal(isAttendanceWindowOpen(new Date('2026-12-26T18:30:00.000Z')), false);
 });
