@@ -232,3 +232,5 @@ npm run dev
 
 Developed with ❤️ for the welfare and empowerment of **OBC, VJ, and NT Category Students**.  
 *Government OBC & VJNT Hostel Administration System © 2026. All Rights Reserved.*
+
+The admin photo favicon uses a cropped and resized version of [Mantralay, Mumbai](https://commons.wikimedia.org/wiki/File:Mantralay,Mumbai_-_panoramio_(1).jpg), photograph by Udaykumar PR, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
