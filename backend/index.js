@@ -14,6 +14,7 @@ import attendanceRoutes from './routes/attendanceRoutes.js';
 import leaveRoutes from './routes/leaveRoutes.js';
 import communityRoutes from './routes/communityRoutes.js';
 import complaintRoutes from './routes/complaintRoutes.js';
+import lostFoundRoutes from './routes/lostFoundRoutes.js';
 import mcpHistoryRoutes from './routes/mcpHistoryRoutes.js';
 import User from './models/User.js';
 import Document from './models/Document.js';
@@ -48,6 +49,7 @@ app.use('/api/attendance', attendanceRoutes);
 app.use('/api/leaves', leaveRoutes);
 app.use('/api/community', communityRoutes);
 app.use('/api/complaints', complaintRoutes);
+app.use('/api/lost-found', lostFoundRoutes);
 app.use('/api/mcp-history', mcpHistoryRoutes);
 
 app.get('/', (req, res) => {

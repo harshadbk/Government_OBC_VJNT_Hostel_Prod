@@ -13,6 +13,7 @@ import Profile from './pages/Profile';
 import UploadsPage from './pages/Uploads';
 import CommunityPage from './pages/Community';
 import ComplaintBox from './pages/ComplaintBox';
+import LostFound from './pages/LostFound';
 import './css/Global.css';
 import Toaster from './components/Toaster';
 import ScrollToTop from './components/ScrollToTop';
@@ -127,6 +128,7 @@ function App() {
           <Route path="/signup" element={<Navigate to="/login" replace />} />
           <Route path="/profile" element={user ? <Profile user={currentUser} profileImage={profileImage} onProfileUpdate={handleProfileUpdate} onProfileImageChange={setProfileImage} token={token} /> : <Navigate to="/login" replace />} />
           <Route path="/community" element={<CommunityPage user={user} token={token} />} />
+          <Route path="/lost-found" element={<LostFound user={user} token={token} />} />
           <Route path="/complaints" element={<ComplaintBox user={user} token={token} />} />
           <Route path="/complaint-box" element={<Navigate to="/complaints" replace />} />
           <Route path="/uploads" element={<UploadsPage />} />

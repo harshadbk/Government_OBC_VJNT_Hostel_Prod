@@ -21,7 +21,7 @@ function Navbar({ user, profileImage, onLogout, darkMode, onToggleDarkMode }) {
     { label: 'Admission', to: '/admission' },
     ...(user ? [{ label: 'Complaint', to: '/complaints' }]:[]),
     { label: 'Contact', to: '/contact' },
-    ...(user ? [{ label: 'Community', to: '/community' }] : []),
+    ...(user ? [{ label: 'Community', to: '/community' }, { label: 'Lost & Found', to: '/lost-found' }] : []),
   ];
 
   return (

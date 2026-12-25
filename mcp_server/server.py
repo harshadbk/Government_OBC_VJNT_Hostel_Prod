@@ -47,7 +47,8 @@ mcp = FastMCP(
         "Read-only access to the hostel management MongoDB database (Asia/Kolkata timezone). "
         "Prefer the domain tools (find_students, get_student_profile, get_room_details, "
         "get_daily_attendance, get_attendance_report, get_leave_applications, get_complaints, "
-        "get_document_status, get_community_messages, get_recent_activity, get_database_stats). "
+        "get_document_status, get_community_messages, get_lost_found_items, get_lost_found_summary, "
+        "get_recent_activity, get_database_stats). "
         "Use get_distinct_values to discover the exact spelling of values (data is user-entered "
         "and inconsistent), and find_documents / aggregate_documents for anything else. "
         "String equality filters are matched case- and whitespace-insensitively."
@@ -156,6 +157,15 @@ COLLECTIONS: dict[str, dict[str, Any]] = {
             "reviewedBy": "string", "reviewedAt": "datetime", "createdAt": "datetime", "updatedAt": "datetime",
         },
     },
+    "lostfounditems": {
+        "description": "Lost and found item posts. Contact details and private response messages are never exposed by MCP tools.",
+        "fields": {
+            "type": "'Lost' | 'Found'", "title": "string", "category": "string",
+            "description": "string", "location": "string", "dateOccurred": "datetime",
+            "status": "'Open' | 'Returned' | 'Closed'", "posterName": "string",
+            "createdAt": "datetime", "updatedAt": "datetime",
+        },
+    },
 }
 
 COLLECTION_ALIASES: dict[str, str] = {
@@ -170,6 +180,12 @@ COLLECTION_ALIASES: dict[str, str] = {
     "leaveapplication": "leaveapplications",
     "leave_applications": "leaveapplications",
     "leave_application": "leaveapplications",
+    "lost_found": "lostfounditems",
+    "lost-found": "lostfounditems",
+    "lost_found_item": "lostfounditems",
+    "lost_found_items": "lostfounditems",
+    "lostandfound": "lostfounditems",
+    "lostandfounditem": "lostfounditems",
     "message": "messages",
     "chat": "messages",
     "report": "messagereports",
@@ -203,7 +219,7 @@ SENSITIVE_FIELD_PATTERNS = [
 DATETIME_FIELDS = {
     "createdAt", "updatedAt", "submittedAt", "admissionDate", "lastLoginAt", "resolvedAt",
     "dueDate", "reviewedAt", "deletedAt", "comebackMarkedAt", "comebackReminderSentAt",
-    "firstSavedAt", "uploadedAt", "respondedAt",
+    "firstSavedAt", "uploadedAt", "respondedAt", "dateOccurred", "returnedAt",
 }
 
 # Free-text fields where exact string equality is relaxed to case/whitespace-insensitive matching.
@@ -212,7 +228,7 @@ TEXT_MATCH_FIELDS = {
     "stream", "village", "taluka", "district", "caste", "casteCategory", "name", "position",
     "status", "severity", "category", "priority", "role", "channel", "reason", "studentName",
     "students.username", "students.roomNumber", "students.status", "submissions.username",
-    "title", "senderModel", "markedBy",
+    "title", "senderModel", "markedBy", "type", "location", "description", "posterName",
 }
 
 # ---------------------------------------------------------------------------
@@ -773,7 +789,7 @@ def get_distinct_values(
 
 @mcp.tool()
 def find_documents(
-    collection: Annotated[str, Field(description="Collection name: users, attendances, leaveapplications, complaints, notices, staffs, admins, documents, uploads, messages, messagereports.")],
+    collection: Annotated[str, Field(description="Collection name: users, attendances, leaveapplications, complaints, notices, staffs, admins, documents, uploads, messages, messagereports, lostfounditems.")],
     filter: Annotated[dict[str, Any] | None, Field(description="MongoDB filter, e.g. {'department': 'CSE'}, {'fullName': {'$regex': 'rahul', '$options': 'i'}}, {'createdAt': {'$gte': '2026-09-01'}}.")] = None,
     projection: Annotated[dict[str, Any] | None, Field(description="Fields to include, e.g. {'fullName': 1, 'roomNumber': 1}.")] = None,
     sort: Annotated[dict[str, Any] | None, Field(description="Sort, e.g. {'createdAt': -1}.")] = None,
@@ -889,11 +905,11 @@ def group_and_count(
 
 @mcp.tool()
 def search_database(
-    query: Annotated[str, Field(description="Keyword: a name, username, room, department, district, notice text, complaint text, staff position...")],
+    query: Annotated[str, Field(description="Keyword: a name, username, room, department, district, notice text, complaint text, staff position, or Lost & Found item...")],
     collections: Annotated[list[str] | None, Field(description="Optional collections to restrict the search to.")] = None,
     limit: Annotated[int, Field(description="Max matches per collection (default 10).")] = 10,
 ) -> dict[str, Any]:
-    """Keyword search across students, staff, notices, complaints, leave applications, messages and uploads."""
+    """Keyword search across students, staff, notices, complaints, leave applications, messages, uploads and Lost & Found posts."""
     clean_q = str(query or "").strip()
     if not clean_q:
         raise ValueError("Search query cannot be empty.")
@@ -907,6 +923,7 @@ def search_database(
         "leaveapplications": ["fullName", "username", "reason", "status"],
         "messages": ["content"],
         "uploads": ["title", "description", "submissions.username"],
+        "lostfounditems": ["title", "description", "category", "location", "type", "status"],
         "admins": ["username", "role"],
     }
     targets = [resolve_collection_name(c) for c in collections] if collections else list(search_fields)
@@ -1551,6 +1568,85 @@ def get_community_messages(
 
 
 @mcp.tool()
+def get_lost_found_items(
+    item_type: Annotated[str | None, Field(description="'Lost' or 'Found'. Omit for both.")] = None,
+    status: Annotated[str, Field(description="'Open', 'Returned', 'Closed', or 'All'. Defaults to Open.")] = "Open",
+    category: Annotated[str | None, Field(description="Item category, e.g. 'Keys' or 'Electronics'.")] = None,
+    keyword: Annotated[str | None, Field(description="Text to search in item title or description.")] = None,
+    location: Annotated[str | None, Field(description="Partial location text, e.g. 'library'.")] = None,
+    limit: Annotated[int, Field(description="Maximum posts to return (default 30).")] = 30,
+) -> dict[str, Any]:
+    """Search hostel Lost & Found posts. Returns public item details only; contact details and private messages are excluded."""
+    normalized_type = item_type.strip().title() if item_type else None
+    normalized_status = status.strip().title() if isinstance(status, str) else status
+    if normalized_type and normalized_type not in {"Lost", "Found"}:
+        raise ValueError("item_type must be Lost or Found.")
+    if normalized_status not in {"Open", "Returned", "Closed", "All"}:
+        raise ValueError("status must be Open, Returned, Closed, or All.")
+
+    clauses: list[dict[str, Any]] = []
+    if normalized_type:
+        clauses.append({"type": text_equals_regex(normalized_type)})
+    if normalized_status != "All":
+        clauses.append({"status": text_equals_regex(normalized_status)})
+    if category:
+        clauses.append({"category": text_equals_regex(category)})
+    if keyword:
+        keyword_match = fuzzy_regex(keyword)
+        clauses.append({"$or": [{"title": keyword_match}, {"description": keyword_match}]})
+    if location:
+        clauses.append({"location": fuzzy_regex(location)})
+    query = {"$and": clauses} if clauses else {}
+
+    safe_projection = {
+        "_id": 1, "type": 1, "title": 1, "category": 1, "description": 1,
+        "location": 1, "dateOccurred": 1, "status": 1, "posterName": 1,
+        "createdAt": 1, "returnedAt": 1,
+    }
+    docs = list(
+        db["lostfounditems"]
+        .find(query, safe_projection, max_time_ms=QUERY_TIMEOUT_MS)
+        .sort("createdAt", -1)
+        .limit(clamp_limit(limit, 30))
+    )
+    return {
+        "success": True,
+        "total_matched": db["lostfounditems"].count_documents(query, maxTimeMS=QUERY_TIMEOUT_MS),
+        "returned": len(docs),
+        "items": [
+            {
+                "id": str(item["_id"]),
+                **serialize({key: value for key, value in item.items() if key != "_id"}),
+            }
+            for item in docs
+        ],
+    }
+
+
+@mcp.tool()
+def get_lost_found_summary() -> dict[str, Any]:
+    """Summarize Lost & Found post counts by Lost/Found type and Open/Returned/Closed status."""
+    counts = run_aggregate("lostfounditems", [
+        {"$group": {"_id": {"type": "$type", "status": "$status"}, "count": {"$sum": 1}}},
+        {"$sort": {"_id.type": 1, "_id.status": 1}},
+    ])
+    by_type: dict[str, int] = {}
+    by_status: dict[str, int] = {}
+    for row in counts:
+        item_type = str(row["_id"].get("type") or "Unknown")
+        status = str(row["_id"].get("status") or "Unknown")
+        by_type[item_type] = by_type.get(item_type, 0) + row["count"]
+        by_status[status] = by_status.get(status, 0) + row["count"]
+    return {
+        "success": True,
+        "total_posts": sum(by_type.values()),
+        "open_posts": by_status.get("Open", 0),
+        "by_type": by_type,
+        "by_status": by_status,
+    }
+
+
+@mcp.tool()
 def get_recent_activity(
     days: Annotated[int, Field(description="Look-back window in days (default 7).")] = 7,
 ) -> dict[str, Any]:
@@ -1635,7 +1731,8 @@ TOOLS_MAP = {
     for fn in (
         get_database_stats, find_students, get_student_profile, get_room_details,
         get_daily_attendance, get_attendance_report, get_leave_applications, get_complaints,
-        get_document_status, get_community_messages, get_recent_activity, group_and_count,
+        get_document_status, get_community_messages, get_lost_found_items, get_lost_found_summary,
+        get_recent_activity, group_and_count,
         get_distinct_values, search_database, find_documents, count_documents,
         aggregate_documents, describe_schema, list_collections,
     )

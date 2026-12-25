@@ -57,6 +57,7 @@ flowchart TD
   - Document submission status monitor.
 - 📤 **Document Vault (`/uploads`)**: Cloud-based submission of Aadhaar cards, caste certificates, income certificates, college admission receipts, and marksheets.
 - 📝 **Online Leave Applications**: Submit out-of-town/medical leave requests directly with parent contact information.
+- 🔎 **Lost & Found**: Post lost or found items, send private messages to post owners, and track when an item is returned.
 
 ---
 
@@ -207,6 +208,11 @@ npm run dev
 | `/api/leaves/:id/status` | `PUT` | Admin | Approve or reject leave request |
 | `/api/notices` | `GET` / `POST` | Public / Admin | Read & publish hostel announcements |
 | `/api/uploads/document` | `POST` | Student | Upload student verification document |
+| `/api/lost-found` | `GET` / `POST` | Public / Student | Browse open item posts or create a Lost & Found post |
+| `/api/lost-found/:id/responses` | `POST` | Student | Privately message the student who posted an item |
+| `/api/lost-found/:id/responses/:responseId` | `PATCH` | Post owner / response author | Mark a response contacted or declined, or withdraw it |
+| `/api/lost-found/mine` | `GET` | Student | View your posts, received messages, and responses |
+| `/api/lost-found/:id/status` | `PATCH` | Post owner | Mark an item returned, close, or reopen its post |
 
 ---
 

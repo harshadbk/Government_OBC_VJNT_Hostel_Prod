@@ -1,0 +1,353 @@
+.lost-found-page {
+  min-height: calc(100vh - 180px);
+  padding: 2.5rem 1.25rem 4rem;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.lost-found-container {
+  width: min(100%, 980px);
+  margin: 0 auto;
+}
+
+.lost-found-hero {
+  margin-bottom: 1.75rem;
+  text-align: center;
+}
+
+.lost-found-eyebrow {
+  color: var(--secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+}
+
+.lost-found-hero h1 {
+  margin: 0.25rem 0 0.4rem;
+  font-size: clamp(2rem, 5vw, 2.8rem);
+  line-height: 1.2;
+}
+
+.lost-found-hero p {
+  margin: 0 auto;
+  max-width: 620px;
+  color: var(--muted);
+}
+
+.lost-found-toolbar,
+.lost-found-tabs,
+.lost-found-card-top,
+.lost-found-meta,
+.lost-found-actions {
+  display: flex;
+  align-items: center;
+}
+
+.lost-found-toolbar {
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.lost-found-tabs {
+  gap: 0.5rem;
+}
+
+.lost-found-tabs button,
+.lost-found-secondary {
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  padding: 0.65rem 0.9rem;
+  background: var(--card-bg);
+  color: var(--text-secondary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lost-found-tabs button.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.lost-found-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  padding: 0.68rem 0.95rem;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.lost-found-primary:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.lost-found-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.lost-found-form,
+.lost-found-card {
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--card-bg);
+  box-shadow: var(--shadow-md);
+}
+
+.lost-found-form {
+  margin: 0 0 1.25rem;
+  padding: 1.25rem;
+}
+
+.lost-found-form h2,
+.lost-found-activity h2 {
+  margin: 0 0 1rem;
+  font-size: 1.15rem;
+}
+
+.lost-found-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.lost-found-form label,
+.lost-found-response-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.lost-found-form input,
+.lost-found-form select,
+.lost-found-form textarea,
+.lost-found-response-form textarea,
+.lost-found-filters select,
+.lost-found-search input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  padding: 0.7rem 0.75rem;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.lost-found-full-width {
+  grid-column: 1 / -1;
+}
+
+.lost-found-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px 160px;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+
+.lost-found-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  padding-left: 0.75rem;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.lost-found-search input {
+  border: 0;
+  background: transparent;
+  outline: 0;
+}
+
+.lost-found-list,
+.lost-found-activity {
+  display: grid;
+  gap: 1rem;
+}
+
+.lost-found-activity {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.lost-found-activity section {
+  min-width: 0;
+}
+
+.lost-found-card {
+  margin-bottom: 0.9rem;
+  padding: 1.1rem;
+}
+
+.lost-found-card-top {
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.lost-found-type,
+.lost-found-status {
+  display: inline-flex;
+  border-radius: 999px;
+  padding: 0.22rem 0.62rem;
+  background: var(--bg-alt);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.lost-found-type.lost {
+  background: rgba(220, 38, 38, 0.12);
+  color: #b91c1c;
+}
+
+.lost-found-type.found,
+.lost-found-status.returned {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+.lost-found-status.closed {
+  background: rgba(100, 116, 139, 0.16);
+}
+
+[data-theme="dark"] .lost-found-type.lost {
+  color: #fca5a5;
+}
+
+[data-theme="dark"] .lost-found-type.found,
+[data-theme="dark"] .lost-found-status.returned {
+  color: #86efac;
+}
+
+.lost-found-card h2,
+.lost-found-card h3 {
+  margin: 0.25rem 0;
+  font-size: 1.16rem;
+}
+
+.lost-found-category,
+.lost-found-byline,
+.lost-found-note {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.lost-found-category {
+  margin: 0.1rem 0 0.6rem;
+}
+
+.lost-found-description {
+  margin: 0.6rem 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lost-found-meta {
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.lost-found-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.lost-found-byline {
+  margin: 0.65rem 0;
+}
+
+.lost-found-empty {
+  border: 1px dashed var(--card-border);
+  border-radius: 8px;
+  padding: 1.5rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.lost-found-response-form {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+}
+
+.lost-found-consent {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start;
+  font-weight: 500 !important;
+}
+
+.lost-found-consent input {
+  margin-top: 0.25rem;
+}
+
+.lost-found-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.lost-found-inbox {
+  margin-top: 0.8rem;
+  border-left: 3px solid var(--primary);
+  padding: 0.65rem 0.8rem;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+
+.lost-found-inbox p {
+  margin: 0.4rem 0;
+}
+
+.lost-found-contact {
+  display: grid;
+  gap: 0.2rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+@media (max-width: 680px) {
+  .lost-found-page {
+    padding: 1.5rem 0.85rem 3rem;
+  }
+
+  .lost-found-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .lost-found-toolbar > button {
+    align-self: flex-start;
+  }
+
+  .lost-found-filters,
+  .lost-found-form-grid,
+  .lost-found-activity {
+    grid-template-columns: 1fr;
+  }
+
+  .lost-found-full-width {
+    grid-column: auto;
+  }
+}

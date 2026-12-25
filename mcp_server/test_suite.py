@@ -56,6 +56,20 @@ check("get_leave_applications", lambda: mcp.get_leave_applications(on_leave_date
 check("get_complaints", mcp.get_complaints)
 check("get_document_status", lambda: mcp.get_document_status(only_incomplete=True))
 check("get_community_messages", mcp.get_community_messages)
+check(
+    "get_lost_found_items excludes private fields",
+    mcp.get_lost_found_items,
+    assert_fn=lambda r: all(
+        not {"contactEmail", "contactPhone", "posterId", "responderId"} & item.keys()
+        for item in r["items"]
+    ),
+)
+check("get_lost_found_summary", mcp.get_lost_found_summary)
+check(
+    "Lost & Found tool selection",
+    lambda: [tool["function"]["name"] for tool in llm_service.select_tools("Any lost items?", [])],
+    assert_fn=lambda names: {"get_lost_found_items", "get_lost_found_summary"} <= set(names),
+)
 check("get_recent_activity", lambda: mcp.get_recent_activity(7))
 
 print("\n" + "=" * 60)

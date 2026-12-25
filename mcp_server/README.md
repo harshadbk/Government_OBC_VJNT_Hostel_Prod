@@ -44,7 +44,7 @@ The system is strictly separated into modular layers:
 ## 📦 Components
 
 ### 1. `server.py` (Pure FastMCP Server)
-- Standalone MCP server exposing 19 strictly read-only tools using `@mcp.tool()` decorators (mcp SDK 2.x `MCPServer`).
+- Standalone MCP server exposing 21 strictly read-only tools using `@mcp.tool()` decorators (mcp SDK 2.x `MCPServer`).
 - Zero LLM dependencies or prompts embedded inside.
 - Implements safe MongoDB reading, aggregation pipelines, projections, and sensitive field redaction.
 - Operator/stage whitelists: no writes, no `$where`/`$function`/`$out`/`$merge`, `$lookup` only between whitelisted collections.
@@ -83,15 +83,21 @@ The system is strictly separated into modular layers:
 | | `get_complaints` | Filter by status/category/priority/room/student; breakdowns and avg resolution time. |
 | **Documents** | `get_document_status` | Which certificates each student uploaded (never URLs); missing documents. |
 | **Community** | `get_community_messages` | Chat messages with sender names, reactions, moderation report summary. |
+| **Lost & Found** | `get_lost_found_items` | Search Lost/Found posts by status, type, category, keyword, or location; returns public item details only. |
+| | `get_lost_found_summary` | Counts Lost & Found posts by type and status. |
 | **Generic** | `find_documents` | Filter/projection/sort/pagination on any collection (returns `total_matched`). |
 | | `count_documents` | Count with any filter. |
 | | `aggregate_documents` | Read-only pipelines incl. `$lookup`, `$facet`, `$bucket`, `$addFields`, date/string expressions. |
 | | `group_and_count` | Counts per field value, merging spelling variants ('CSE' / 'cse '). |
 | | `get_distinct_values` | Real values of a field with counts (to discover spellings). |
-| | `search_database` | Keyword search across students, staff, notices, complaints, leaves, messages, uploads. |
+| | `search_database` | Keyword search across students, staff, notices, complaints, leaves, messages, uploads, Lost & Found posts. |
 | | `describe_schema` / `list_collections` | Fields, types, enum values and counts. |
 
 Run `python test_suite.py` (or `python test_suite.py --no-llm`) to verify tools, security rules and the LLM pipeline.
+
+Lost & Found posts and summaries are read-only MCP tools. Creating posts, sending private responses,
+and changing post/response status require the student's authenticated backend REST API; private
+contact details and response messages are never exposed through MCP.
 
 --- | :--- | :--- |
 | **System** | `list_collections` | List allowed MongoDB collections and document counts. |

@@ -135,6 +135,7 @@ TOPIC_TOOLS: list[tuple[str, set[str]]] = [
     (r"complain|issue|problem|mainten|electric|plumb|clean|wifi|wi-fi|mess|food", {"get_complaints"}),
     (r"document|certificate|aadha|marksheet|bonafide|domicile|income|upload|submission", {"get_document_status"}),
     (r"message|chat|community|announcement|reported|moderat|spam", {"get_community_messages"}),
+    (r"lost.?found|lost|found|misplaced|missing item|belongings", {"get_lost_found_items", "get_lost_found_summary"}),
     (r"recent|new|latest|last \d+ days|this week|past week|activity|today", {"get_recent_activity"}),
     (r"overview|stats|statistic|summary|dashboard|total|how many|count|staff|warden|rector|admin", {"get_database_stats"}),
     (r"schema|collection|field|table|structure", {"describe_schema", "list_collections"}),
@@ -318,6 +319,7 @@ COLLECTIONS
 - attendances: one doc per day {{date:'YYYY-MM-DD', students:[{{username, roomNumber, status:'Present'|'Absent'}}], markedBy}}.
 - leaveapplications: username, fullName, reason, startDate, endDate ('YYYY-MM-DD'), status Pending/Approved/Rejected, comebackMarked.
 - complaints: title, description, category, priority Low/Medium/High/Urgent, status Pending/In Progress/Resolved/Rejected, roomNumber, isAnonymous, adminResponse.
+- lostfounditems: public lost/found item posts with type, title, category, description, location, dateOccurred, status, posterName.
 - notices (title, content, severity low/medium/high), staffs (name, position), admins (username, role, status),
   documents (which certificates each student uploaded), uploads (document requests + submissions),
   messages (community chat), messagereports (moderation reports).
@@ -328,7 +330,8 @@ HOW TO WORK
 2. Any question about hostel data: ALWAYS call tools first; never answer from memory or guess.
 3. Prefer specialised tools: get_student_profile (one student), find_students (lists/filters), get_room_details,
    get_daily_attendance (one day), get_attendance_report (date ranges, percentages, defaulters), get_leave_applications,
-   get_complaints, get_document_status, get_community_messages, get_recent_activity, get_database_stats,
+   get_complaints, get_document_status, get_community_messages, get_lost_found_items, get_lost_found_summary,
+   get_recent_activity, get_database_stats,
    group_and_count (counts per department/district/room/etc). get_room_details() with no room lists every room with occupants.
    Use find_documents / count_documents / aggregate_documents for anything else, and get_distinct_values to learn real
    spellings before filtering free-text fields. For complex questions chain several tool calls.
