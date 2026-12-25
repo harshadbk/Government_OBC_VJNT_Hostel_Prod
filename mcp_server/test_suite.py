@@ -60,15 +60,74 @@ check(
     "get_lost_found_items excludes private fields",
     mcp.get_lost_found_items,
     assert_fn=lambda r: all(
-        not {"contactEmail", "contactPhone", "posterId", "responderId"} & item.keys()
+        not {"contactEmail", "contactPhone", "posterId", "responderId", "returnResponseId"} & item.keys()
+        and {"foundBy", "returnedBy", "returnedTo", "responders"} <= item.keys()
+        and all(
+            not {"contactEmail", "contactPhone", "message", "responderId", "id"} & response.keys()
+            for response in item["responders"]
+        )
         for item in r["items"]
     ),
+)
+check(
+    "Lost & Found response attribution",
+    lambda: mcp._format_lost_found_item({
+        "_id": "post-1",
+        "type": "Lost",
+        "status": "Returned",
+        "posterName": "Item owner",
+        "returnResponseId": "response-1",
+        "returnResponder": [{"responderName": "Finder"}],
+        "responders": [{"responderName": "Finder", "status": "Contacted", "isReturnMatch": True}],
+    }),
+    assert_fn=lambda item: item["foundBy"] == "Finder"
+    and item["returnedBy"] == "Finder"
+    and item["returnedTo"] == "Item owner"
+    and item["returnConfirmedBy"] == "Item owner"
+    and item["responders"][0]["isReturnMatch"]
+    and "returnResponseId" not in item,
+)
+check(
+    "Found post identifies finder and recipient",
+    lambda: mcp._format_lost_found_item({
+        "_id": "post-2",
+        "type": "Found",
+        "status": "Returned",
+        "posterName": "Finder",
+        "returnResponseId": "response-2",
+        "returnResponder": [{"responderName": "Item owner"}],
+        "responders": [],
+    }),
+    assert_fn=lambda item: item["foundBy"] == "Finder"
+    and item["returnedBy"] == "Finder"
+    and item["returnedTo"] == "Item owner",
+)
+check(
+    "Open lost post distinguishes responders from confirmed finder",
+    lambda: mcp._format_lost_found_item({
+        "_id": "post-3",
+        "type": "Lost",
+        "status": "Open",
+        "posterName": "Item owner",
+        "returnResponseId": None,
+        "returnResponder": [],
+        "responders": [{"responderName": "Possible finder", "status": "Pending", "isReturnMatch": False}],
+    }),
+    assert_fn=lambda item: item["foundBy"] is None
+    and item["responders"][0]["name"] == "Possible finder"
+    and item["returnedBy"] is None,
 )
 check("get_lost_found_summary", mcp.get_lost_found_summary)
 check(
     "Lost & Found tool selection",
-    lambda: [tool["function"]["name"] for tool in llm_service.select_tools("Any lost items?", [])],
-    assert_fn=lambda names: {"get_lost_found_items", "get_lost_found_summary"} <= set(names),
+    lambda: [
+        [tool["function"]["name"] for tool in llm_service.select_tools(question, [])]
+        for question in ("Any lost items?", "Who returned the item?")
+    ],
+    assert_fn=lambda selections: all(
+        {"get_lost_found_items", "get_lost_found_summary"} <= set(names)
+        for names in selections
+    ),
 )
 check("get_recent_activity", lambda: mcp.get_recent_activity(7))
 

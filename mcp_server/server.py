@@ -47,7 +47,8 @@ mcp = FastMCP(
         "Read-only access to the hostel management MongoDB database (Asia/Kolkata timezone). "
         "Prefer the domain tools (find_students, get_student_profile, get_room_details, "
         "get_daily_attendance, get_attendance_report, get_leave_applications, get_complaints, "
-        "get_document_status, get_community_messages, get_lost_found_items, get_lost_found_summary, "
+        "get_document_status, get_community_messages, get_lost_found_items (including finder and return attribution), "
+        "get_lost_found_summary, "
         "get_recent_activity, get_database_stats). "
         "Use get_distinct_values to discover the exact spelling of values (data is user-entered "
         "and inconsistent), and find_documents / aggregate_documents for anything else. "
@@ -1567,6 +1568,36 @@ def get_community_messages(
     }
 
 
+def _format_lost_found_item(item: dict[str, Any]) -> dict[str, Any]:
+    poster_name = item.get("posterName")
+    is_returned = item.get("status") == "Returned"
+    return_person = (item.get("returnResponder") or [{}])[0].get("responderName")
+    recent_responders = item.get("responders") or []
+    public_item = {
+        key: value
+        for key, value in item.items()
+        if key not in {"_id", "returnResponseId", "returnResponder", "responders"}
+    }
+    public_item.update({
+        "id": str(item["_id"]),
+        "foundBy": poster_name if item.get("type") == "Found" else (return_person if is_returned else None),
+        "returnedBy": (return_person if item.get("type") == "Lost" else poster_name) if is_returned else None,
+        "returnedTo": (poster_name if item.get("type") == "Lost" else return_person) if is_returned else None,
+        "returnConfirmedBy": poster_name if is_returned else None,
+        "responders": [
+            {
+                "name": response.get("responderName") or "Resident student",
+                "status": response.get("status"),
+                "createdAt": response.get("createdAt"),
+                "isReturnMatch": bool(response.get("isReturnMatch")),
+            }
+            for response in recent_responders[:10]
+        ],
+        "respondersTruncated": len(recent_responders) > 10,
+    })
+    return serialize(public_item)
+
+
 @mcp.tool()
 def get_lost_found_items(
     item_type: Annotated[str | None, Field(description="'Lost' or 'Found'. Omit for both.")] = None,
@@ -1576,7 +1607,10 @@ def get_lost_found_items(
     location: Annotated[str | None, Field(description="Partial location text, e.g. 'library'.")] = None,
     limit: Annotated[int, Field(description="Maximum posts to return (default 30).")] = 30,
 ) -> dict[str, Any]:
-    """Search hostel Lost & Found posts. Returns public item details only; contact details and private messages are excluded."""
+    """Search Lost & Found posts with finder, return, and up to 10 recent responder names/statuses.
+
+    Response messages, contact details, and student IDs are never returned.
+    """
     normalized_type = item_type.strip().title() if item_type else None
     normalized_status = status.strip().title() if isinstance(status, str) else status
     if normalized_type and normalized_type not in {"Lost", "Found"}:
@@ -1601,25 +1635,90 @@ def get_lost_found_items(
     safe_projection = {
         "_id": 1, "type": 1, "title": 1, "category": 1, "description": 1,
         "location": 1, "dateOccurred": 1, "status": 1, "posterName": 1,
-        "createdAt": 1, "returnedAt": 1,
+        "createdAt": 1, "returnedAt": 1, "returnResponseId": 1,
     }
     docs = list(
         db["lostfounditems"]
-        .find(query, safe_projection, max_time_ms=QUERY_TIMEOUT_MS)
-        .sort("createdAt", -1)
-        .limit(clamp_limit(limit, 30))
+        .aggregate([
+            {"$match": query},
+            {"$sort": {"createdAt": -1}},
+            {"$limit": clamp_limit(limit, 30)},
+            {"$project": safe_projection},
+            {
+                "$lookup": {
+                    "from": "lostfoundresponses",
+                    "let": {
+                        "itemId": "$_id",
+                        "returnResponseId": {"$ifNull": ["$returnResponseId", None]},
+                    },
+                    "pipeline": [
+                        {"$match": {"$expr": {"$eq": ["$itemId", "$$itemId"]}}},
+                        {"$sort": {"createdAt": -1}},
+                        {"$limit": 11},
+                        {
+                            "$lookup": {
+                                "from": "users",
+                                "localField": "responderId",
+                                "foreignField": "_id",
+                                "as": "responder",
+                            }
+                        },
+                        {"$unwind": {"path": "$responder", "preserveNullAndEmptyArrays": True}},
+                        {
+                            "$project": {
+                                "_id": 0,
+                                "responderName": {
+                                    "$ifNull": [
+                                        "$responder.fullName",
+                                        {"$ifNull": ["$responder.username", "Resident student"]},
+                                    ]
+                                },
+                                "status": 1,
+                                "createdAt": 1,
+                                "isReturnMatch": {"$eq": ["$_id", "$$returnResponseId"]},
+                            }
+                        },
+                    ],
+                    "as": "responders",
+                }
+            },
+            {
+                "$lookup": {
+                    "from": "lostfoundresponses",
+                    "let": {"responseId": "$returnResponseId"},
+                    "pipeline": [
+                        {"$match": {"$expr": {"$eq": ["$_id", "$$responseId"]}}},
+                        {
+                            "$lookup": {
+                                "from": "users",
+                                "localField": "responderId",
+                                "foreignField": "_id",
+                                "as": "responder",
+                            }
+                        },
+                        {"$unwind": {"path": "$responder", "preserveNullAndEmptyArrays": True}},
+                        {
+                            "$project": {
+                                "_id": 0,
+                                "responderName": {
+                                    "$ifNull": [
+                                        "$responder.fullName",
+                                        {"$ifNull": ["$responder.username", "Resident student"]},
+                                    ]
+                                },
+                            }
+                        },
+                    ],
+                    "as": "returnResponder",
+                }
+            },
+        ], maxTimeMS=QUERY_TIMEOUT_MS)
     )
     return {
         "success": True,
         "total_matched": db["lostfounditems"].count_documents(query, maxTimeMS=QUERY_TIMEOUT_MS),
         "returned": len(docs),
-        "items": [
-            {
-                "id": str(item["_id"]),
-                **serialize({key: value for key, value in item.items() if key != "_id"}),
-            }
-            for item in docs
-        ],
+        "items": [_format_lost_found_item(item) for item in docs],
     }
 
 

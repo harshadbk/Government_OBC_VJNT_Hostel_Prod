@@ -135,7 +135,7 @@ TOPIC_TOOLS: list[tuple[str, set[str]]] = [
     (r"complain|issue|problem|mainten|electric|plumb|clean|wifi|wi-fi|mess|food", {"get_complaints"}),
     (r"document|certificate|aadha|marksheet|bonafide|domicile|income|upload|submission", {"get_document_status"}),
     (r"message|chat|community|announcement|reported|moderat|spam", {"get_community_messages"}),
-    (r"lost.?found|lost|found|misplaced|missing item|belongings", {"get_lost_found_items", "get_lost_found_summary"}),
+    (r"lost.?found|lost|found|misplaced|missing item|belongings|who\s+return(?:ed)?|returned item|responder|responded", {"get_lost_found_items", "get_lost_found_summary"}),
     (r"recent|new|latest|last \d+ days|this week|past week|activity|today", {"get_recent_activity"}),
     (r"overview|stats|statistic|summary|dashboard|total|how many|count|staff|warden|rector|admin", {"get_database_stats"}),
     (r"schema|collection|field|table|structure", {"describe_schema", "list_collections"}),
