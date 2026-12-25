@@ -9,33 +9,43 @@ const router = express.Router();
 const ROOM_COUNT = 20;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const ATTENDANCE_WINDOW_START_MINUTES = 20 * 60;
-const ATTENDANCE_WINDOW_END_MINUTES = 2 * 60 + 1;
+const ATTENDANCE_WINDOW_END_MINUTES = 24 * 60;
 
 const authMiddleware = (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith('Bearer ')) {
-    return res.status(401).json({ message: 'Missing authorization header.' });
+    return res.status(401).json({
+      message: 'Missing authorization header.'
+    });
   }
   const token = authHeader.split(' ')[1];
   if (!token || token === 'null' || token === 'undefined') {
-    return res.status(401).json({ message: 'Invalid token.' });
+    return res.status(401).json({
+      message: 'Invalid token.'
+    });
   }
   try {
     req.user = jwt.verify(token, process.env.JWT_SECRET || 'your_super_secret_key_here');
     next();
   } catch (error) {
-    return res.status(401).json({ message: 'Invalid or expired token.' });
+    return res.status(401).json({
+      message: 'Invalid or expired token.'
+    });
   }
 };
 
 const adminAuth = (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith('Bearer')) {
-    return res.status(401).json({ message: 'Missing authorization header.' });
+    return res.status(401).json({
+      message: 'Missing authorization header.'
+    });
   }
   const token = authHeader.split(' ')[1];
   if (!token || token === 'null' || token === 'undefined') {
-    return res.status(401).json({ message: 'Invalid token.' });
+    return res.status(401).json({
+      message: 'Invalid token.'
+    });
   }
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your_super_secret_key_here');
@@ -43,12 +53,16 @@ const adminAuth = (req, res, next) => {
     const isAllowed = role === 'admin' || role === 'attendance_taker';
 
     if (!isAllowed) {
-      return res.status(403).json({ message: 'Access denied.' });
+      return res.status(403).json({
+        message: 'Access denied.'
+      });
     }
     req.user = decoded;
     next();
   } catch (error) {
-    return res.status(401).json({ message: 'Invalid or expired token.' });
+    return res.status(401).json({
+      message: 'Invalid or expired token.'
+    });
   }
 };
 
@@ -151,7 +165,11 @@ const getRecentDateStrings = (days, endDateObj = new Date()) => {
   return dates;
 };
 
-export const resolveAbsentsDateRange = ({ date, year, month } = {}) => {
+export const resolveAbsentsDateRange = ({
+  date,
+  year,
+  month
+} = {}) => {
   const rawDateValue = typeof date === 'string' ? date.trim() : date;
   const selectedDate = DATE_PATTERN.test(rawDateValue || '') ? rawDateValue : null;
 
@@ -196,12 +214,21 @@ const isDateCoveredByLeave = (leave, date) => {
 
 const getUnapprovedAbsenceRows = async (startDate, endDate) => {
   const [attendanceDocs, users, approvedLeaves] = await Promise.all([
-    Attendance.find({ date: { $gte: startDate, $lte: endDate } }).select('date students').lean(),
+    Attendance.find({
+      date: {
+        $gte: startDate,
+        $lte: endDate
+      }
+    }).select('date students').lean(),
     User.find({}).select('_id username fullName roomNumber mobileNumber phone createdAt').lean(),
     LeaveApplication.find({
       status: 'Approved',
-      startDate: { $lte: endDate },
-      endDate: { $gte: startDate }
+      startDate: {
+        $lte: endDate
+      },
+      endDate: {
+        $gte: startDate
+      }
     }).select('userId startDate endDate status').lean()
   ]);
 
@@ -251,7 +278,9 @@ const getUnapprovedAbsenceRows = async (startDate, endDate) => {
   })).sort((a, b) => b.absentCount - a.absentCount || String(a.fullName).localeCompare(String(b.fullName)));
 };
 
-const getDayName = (date) => new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short' });
+const getDayName = (date) => new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', {
+  weekday: 'short'
+});
 
 const buildAttendanceMatrix = (students, records, reportDates) => {
   const studentsByUsername = new Map(
@@ -302,19 +331,26 @@ const buildAttendanceMatrix = (students, records, reportDates) => {
     };
   });
 
-  return { dates, rows };
+  return {
+    dates,
+    rows
+  };
 };
 
 router.get('/summary', adminAuth, async (req, res) => {
   try {
     const targetDate = normalizeDate(req.query.date);
     if (!targetDate) {
-      return res.status(400).json({ message: 'Date must be in YYYY-MM-DD format.' });
+      return res.status(400).json({
+        message: 'Date must be in YYYY-MM-DD format.'
+      });
     }
 
     const [allUsers, dailyDoc] = await Promise.all([
       User.find().select('_id username fullName roomNumber').lean(),
-      Attendance.findOne({ date: targetDate }).lean()
+      Attendance.findOne({
+        date: targetDate
+      }).lean()
     ]);
 
     const totalStudents = allUsers.length;
@@ -365,9 +401,9 @@ router.get('/summary', adminAuth, async (req, res) => {
       });
     }
 
-    const overallPercentage = totalStudents > 0
-      ? Number(((totalPresent / totalStudents) * 100).toFixed(1))
-      : 0;
+    const overallPercentage = totalStudents > 0 ?
+      Number(((totalPresent / totalStudents) * 100).toFixed(1)) :
+      0;
     res.json({
       summary: {
         date: targetDate,
@@ -382,7 +418,10 @@ router.get('/summary', adminAuth, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching attendance summary:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    res.status(500).json({
+      message: 'Server error',
+      error: error.message
+    });
   }
 });
 
@@ -392,27 +431,36 @@ router.get('/visuals', adminAuth, async (req, res) => {
     const selectedMonth = Number(req.query.month) || (new Date().getMonth() + 1);
 
     if (!Number.isInteger(selectedYear) || selectedYear < 2000 || selectedYear > 2100) {
-      return res.status(400).json({ message: 'Year must be between 2000 and 2100.' });
+      return res.status(400).json({
+        message: 'Year must be between 2000 and 2100.'
+      });
     }
     if (!Number.isInteger(selectedMonth) || selectedMonth < 1 || selectedMonth > 12) {
-      return res.status(400).json({ message: 'Month must be between 1 and 12.' });
+      return res.status(400).json({
+        message: 'Month must be between 1 and 12.'
+      });
     }
 
     const monthStr = String(selectedMonth).padStart(2, '0');
     const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
-    const monthDates = Array.from({ length: daysInMonth }, (_, index) => (
+    const monthDates = Array.from({
+      length: daysInMonth
+    }, (_, index) => (
       `${selectedYear}-${monthStr}-${String(index + 1).padStart(2, '0')}`
     ));
 
     const attendanceDocs = await Attendance.find({
-      date: { $gte: monthDates[0], $lte: monthDates[monthDates.length - 1] }
+      date: {
+        $gte: monthDates[0],
+        $lte: monthDates[monthDates.length - 1]
+      }
     }).lean();
 
     const presentMap = new Map();
     attendanceDocs.forEach((doc) => {
-      const presentCount = Array.isArray(doc.students)
-        ? doc.students.filter(item => item.status === 'Present').length
-        : 0;
+      const presentCount = Array.isArray(doc.students) ?
+        doc.students.filter(item => item.status === 'Present').length :
+        0;
 
       if (presentCount > 0 || doc.date) {
         presentMap.set(doc.date, (presentMap.get(doc.date) || 0) + presentCount);
@@ -433,7 +481,10 @@ router.get('/visuals', adminAuth, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching attendance visuals:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    res.status(500).json({
+      message: 'Server error',
+      error: error.message
+    });
   }
 });
 
@@ -456,10 +507,17 @@ router.get('/absence-alerts', adminAuth, async (req, res) => {
         threshold
       }));
 
-    res.json({ alerts, windowDays, threshold });
+    res.json({
+      alerts,
+      windowDays,
+      threshold
+    });
   } catch (error) {
     console.error('Error fetching absence alerts:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    res.status(500).json({
+      message: 'Server error',
+      error: error.message
+    });
   }
 });
 
@@ -485,7 +543,9 @@ router.get('/absents', adminAuth, async (req, res) => {
   } catch (error) {
     console.error('Error fetching unapproved absents:', error);
     const message = error.message || 'Server error';
-    res.status(400).json({ message });
+    res.status(400).json({
+      message
+    });
   }
 });
 
@@ -494,39 +554,58 @@ router.post('/range-report', adminAuth, async (req, res) => {
     const startDate = normalizeDate(req.body.startDate);
     const endDate = normalizeDate(req.body.endDate);
     if (!startDate || !endDate) {
-      return res.status(400).json({ message: 'Start date and end date must be in YYYY-MM-DD format.' });
+      return res.status(400).json({
+        message: 'Start date and end date must be in YYYY-MM-DD format.'
+      });
     }
     if (startDate > endDate) {
-      return res.status(400).json({ message: 'Start date cannot be after end date.' });
+      return res.status(400).json({
+        message: 'Start date cannot be after end date.'
+      });
     }
 
     const reportDates = getDatesInRange(startDate, endDate);
     if (reportDates.length > 366) {
-      return res.status(400).json({ message: 'Date range cannot exceed 366 days.' });
+      return res.status(400).json({
+        message: 'Date range cannot exceed 366 days.'
+      });
     }
 
     const [students, records] = await Promise.all([
-      User.find({ roomNumber: { $ne: '' } })
-        .select('_id rollNumber username email phone mobileNumber fathersMobileNumber roomNumber college_name')
-        .sort({ rollNumber: 0 })
-        .lean(),
-      Attendance.find({ date: { $gte: startDate, $lte: endDate } })
-        .select('date students')
-        .lean()
+      User.find({
+        roomNumber: {
+          $ne: ''
+        }
+      })
+      .select('_id rollNumber username email phone mobileNumber fathersMobileNumber roomNumber college_name')
+      .sort({
+        rollNumber: 0
+      })
+      .lean(),
+      Attendance.find({
+        date: {
+          $gte: startDate,
+          $lte: endDate
+        }
+      })
+      .select('date students')
+      .lean()
     ]);
 
     const matrix = buildAttendanceMatrix(students, records, reportDates);
 
-    const rooms = Array.from({ length: ROOM_COUNT }, (_, index) => {
+    const rooms = Array.from({
+      length: ROOM_COUNT
+    }, (_, index) => {
       const roomNumber = String(index + 1);
       const roomStudents = matrix.rows
         .filter(student => student.roomNumber === roomNumber)
         .map(student => ({
           ...student,
           totalDays: student.markedDays,
-          attendancePercentage: student.markedDays > 0
-            ? Number(((student.presentDays / student.markedDays) * 100).toFixed(1))
-            : 0
+          attendancePercentage: student.markedDays > 0 ?
+            Number(((student.presentDays / student.markedDays) * 100).toFixed(1)) :
+            0
         }));
 
       return {
@@ -550,23 +629,34 @@ router.post('/range-report', adminAuth, async (req, res) => {
     });
   } catch (error) {
     console.error('Error generating attendance range report:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    res.status(500).json({
+      message: 'Server error',
+      error: error.message
+    });
   }
 });
 
 router.get('/room/:roomNumber', adminAuth, async (req, res) => {
   try {
-    const { roomNumber } = req.params;
+    const {
+      roomNumber
+    } = req.params;
     const cleanRoomNum = normalizeRoomNumber(roomNumber);
     const targetDate = normalizeDate(req.query.date);
     if (!cleanRoomNum) {
-      return res.status(400).json({ message: 'Room number must be between 1 and 20.' });
+      return res.status(400).json({
+        message: 'Room number must be between 1 and 20.'
+      });
     }
     if (!targetDate) {
-      return res.status(400).json({ message: 'Date must be in YYYY-MM-DD format.' });
+      return res.status(400).json({
+        message: 'Date must be in YYYY-MM-DD format.'
+      });
     }
 
-    const roomUsers = await User.find({ roomNumber: cleanRoomNum })
+    const roomUsers = await User.find({
+        roomNumber: cleanRoomNum
+      })
       .select('_id username fullName email college_name mobileNumber phone fathersMobileNumber photoUrl')
       .lean();
 
@@ -603,29 +693,45 @@ router.get('/room/:roomNumber', adminAuth, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching room attendance:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    res.status(500).json({
+      message: 'Server error',
+      error: error.message
+    });
   }
 });
 
 // ─── POST /api/attendance/room/:roomNumber (Save Attendance) ──────────
 router.post('/room/:roomNumber', adminAuth, async (req, res) => {
   try {
-    const { roomNumber } = req.params;
-    const { date, presentUserIds = [] } = req.body;
+    const {
+      roomNumber
+    } = req.params;
+    const {
+      date,
+      presentUserIds = []
+    } = req.body;
     const targetDate = normalizeDate(date);
     const cleanRoomNum = normalizeRoomNumber(roomNumber);
     if (!cleanRoomNum) {
-      return res.status(400).json({ message: 'Room number must be between 1 and 20.' });
+      return res.status(400).json({
+        message: 'Room number must be between 1 and 20.'
+      });
     }
     if (!targetDate) {
-      return res.status(400).json({ message: 'Date must be in YYYY-MM-DD format.' });
+      return res.status(400).json({
+        message: 'Date must be in YYYY-MM-DD format.'
+      });
     }
     const todayDate = getISTDateString();
     if (!isAttendanceDateEditable(targetDate, todayDate)) {
-      return res.status(403).json({ message: 'Attendance can only be marked or updated for today.' });
+      return res.status(403).json({
+        message: 'Attendance can only be marked or updated for today.'
+      });
     }
     if (!isAttendanceWindowOpen()) {
-      return res.status(403).json({ message: 'Attendance can only be marked or edited during the configured IST time window.' });
+      return res.status(403).json({
+        message: 'Attendance can only be marked or edited during the configured IST time window.'
+      });
     }
 
     const existingDoc = await Attendance.findOne({
@@ -633,30 +739,38 @@ router.post('/room/:roomNumber', adminAuth, async (req, res) => {
     }).lean();
 
     // Get all students in this room
-    const roomUsers = await User.find({ roomNumber: cleanRoomNum }).select('_id username').lean();
+    const roomUsers = await User.find({
+      roomNumber: cleanRoomNum
+    }).select('_id username').lean();
     if (roomUsers.length === 0) {
-      return res.status(404).json({ message: `No students assigned to Room ${cleanRoomNum}.` });
+      return res.status(404).json({
+        message: `No students assigned to Room ${cleanRoomNum}.`
+      });
     }
 
-    const firstSavedAtTime = existingDoc && existingDoc.firstSavedAt
-      ? existingDoc.firstSavedAt
-      : new Date();
+    const firstSavedAtTime = existingDoc && existingDoc.firstSavedAt ?
+      existingDoc.firstSavedAt :
+      new Date();
 
     const presentSet = new Set((presentUserIds || []).map(id => id.toString()));
     const roomUserIdSet = new Set(roomUsers.map(user => user._id.toString()));
     const invalidPresentIds = [...presentSet].filter(id => !roomUserIdSet.has(id));
     if (invalidPresentIds.length > 0) {
-      return res.status(400).json({ message: 'Present student list contains students outside this room.' });
+      return res.status(400).json({
+        message: 'Present student list contains students outside this room.'
+      });
     }
 
     const activeLeaves = await LeaveApplication.find({
       status: 'Approved',
-      startDate: { $lte: targetDate }
+      startDate: {
+        $lte: targetDate
+      }
     }).select('userId startDate endDate comebackMarked comebackDate status').lean();
     const leaveUserIds = new Set(
       activeLeaves
-        .filter(leave => isDateCoveredByLeave(leave, targetDate))
-        .map(leave => String(leave.userId))
+      .filter(leave => isDateCoveredByLeave(leave, targetDate))
+      .map(leave => String(leave.userId))
     );
 
     const newRoomEntries = roomUsers.map(user => {
@@ -674,20 +788,21 @@ router.post('/room/:roomNumber', adminAuth, async (req, res) => {
     const filteredStudents = existingStudents.filter((entry) => String(entry.roomNumber || '').trim() !== cleanRoomNum);
     const mergedStudents = [...filteredStudents, ...newRoomEntries];
 
-    await Attendance.findOneAndUpdate(
-      { date: targetDate },
-      {
-        $set: {
-          date: targetDate,
-          students: mergedStudents,
-          markedBy: req.user.username || 'admin'
-        },
-        $setOnInsert: {
-          firstSavedAt: firstSavedAtTime
-        }
+    await Attendance.findOneAndUpdate({
+      date: targetDate
+    }, {
+      $set: {
+        date: targetDate,
+        students: mergedStudents,
+        markedBy: req.user.username || 'admin'
       },
-      { upsert: true, new: true }
-    );
+      $setOnInsert: {
+        firstSavedAt: firstSavedAtTime
+      }
+    }, {
+      upsert: true,
+      new: true
+    });
 
     res.json({
       message: `Attendance saved successfully for Room ${cleanRoomNum}.`,
@@ -699,7 +814,10 @@ router.post('/room/:roomNumber', adminAuth, async (req, res) => {
     });
   } catch (error) {
     console.error('Error saving room attendance:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    res.status(500).json({
+      message: 'Server error',
+      error: error.message
+    });
   }
 });
 
@@ -713,12 +831,16 @@ router.get('/student/my-attendance', authMiddleware, async (req, res) => {
     // Fetch user details
     const user = await User.findById(userId).select('_id username fullName roomNumber').lean();
     if (!user) {
-      return res.status(404).json({ message: 'User not found.' });
+      return res.status(404).json({
+        message: 'User not found.'
+      });
     }
 
     const allAttendanceDocs = await Attendance.find({})
       .select('date roomNumber students markedBy firstSavedAt')
-      .sort({ date: -1 })
+      .sort({
+        date: -1
+      })
       .lean();
 
     const matchingRecords = allAttendanceDocs
@@ -756,17 +878,17 @@ router.get('/student/my-attendance', authMiddleware, async (req, res) => {
 
     const monthRecords = matchingRecords.filter((record) => record.date.startsWith(monthPrefix));
     const monthPresentCount = monthRecords.filter((record) => record.status === 'Present').length;
-    const monthlyPercentage = monthRecords.length > 0
-      ? Number(((monthPresentCount / monthRecords.length) * 100).toFixed(1))
-      : 0;
+    const monthlyPercentage = monthRecords.length > 0 ?
+      Number(((monthPresentCount / monthRecords.length) * 100).toFixed(1)) :
+      0;
 
     // Yearly Percentage (Selected Year)
     const yearPrefix = `${selectedYear}-`;
     const yearRecords = matchingRecords.filter((record) => record.date.startsWith(yearPrefix));
     const yearPresentCount = yearRecords.filter((record) => record.status === 'Present').length;
-    const yearlyPercentage = yearRecords.length > 0
-      ? Number(((yearPresentCount / yearRecords.length) * 100).toFixed(1))
-      : 0;
+    const yearlyPercentage = yearRecords.length > 0 ?
+      Number(((yearPresentCount / yearRecords.length) * 100).toFixed(1)) :
+      0;
 
     const heatmapData = [];
     const isLeapYear = (selectedYear % 4 === 0 && selectedYear % 100 !== 0) || (selectedYear % 400 === 0);
@@ -782,7 +904,7 @@ router.get('/student/my-attendance', authMiddleware, async (req, res) => {
       heatmapData.push({
         date: dateStr,
         dayOfWeek: d.getDay(), // 0 = Sun, 6 = Sat
-        month: d.getMonth(),   // 0 = Jan, 11 = Dec
+        month: d.getMonth(), // 0 = Jan, 11 = Dec
         status: rec ? rec.status : (dateStr > todayStr ? 'Future' : 'NotMarked')
       });
     }
@@ -801,7 +923,10 @@ router.get('/student/my-attendance', authMiddleware, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching student attendance:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    res.status(500).json({
+      message: 'Server error',
+      error: error.message
+    });
   }
 });
 
@@ -812,12 +937,16 @@ router.get('/student/:id/attendance', adminAuth, async (req, res) => {
 
     const user = await User.findById(req.params.id).select('_id username fullName roomNumber').lean();
     if (!user) {
-      return res.status(404).json({ message: 'User not found.' });
+      return res.status(404).json({
+        message: 'User not found.'
+      });
     }
 
     const allAttendanceDocs = await Attendance.find({})
       .select('date roomNumber students markedBy firstSavedAt')
-      .sort({ date: -1 })
+      .sort({
+        date: -1
+      })
       .lean();
 
     const matchingRecords = allAttendanceDocs
@@ -854,16 +983,16 @@ router.get('/student/:id/attendance', adminAuth, async (req, res) => {
 
     const monthRecords = matchingRecords.filter((record) => record.date.startsWith(monthPrefix));
     const monthPresentCount = monthRecords.filter((record) => record.status === 'Present').length;
-    const monthlyPercentage = monthRecords.length > 0
-      ? Number(((monthPresentCount / monthRecords.length) * 100).toFixed(1))
-      : 0;
+    const monthlyPercentage = monthRecords.length > 0 ?
+      Number(((monthPresentCount / monthRecords.length) * 100).toFixed(1)) :
+      0;
 
     const yearPrefix = `${selectedYear}-`;
     const yearRecords = matchingRecords.filter((record) => record.date.startsWith(yearPrefix));
     const yearPresentCount = yearRecords.filter((record) => record.status === 'Present').length;
-    const yearlyPercentage = yearRecords.length > 0
-      ? Number(((yearPresentCount / yearRecords.length) * 100).toFixed(1))
-      : 0;
+    const yearlyPercentage = yearRecords.length > 0 ?
+      Number(((yearPresentCount / yearRecords.length) * 100).toFixed(1)) :
+      0;
 
     const heatmapData = [];
     const isLeapYear = (selectedYear % 4 === 0 && selectedYear % 100 !== 0) || (selectedYear % 400 === 0);
@@ -898,14 +1027,19 @@ router.get('/student/:id/attendance', adminAuth, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching admin student attendance:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    res.status(500).json({
+      message: 'Server error',
+      error: error.message
+    });
   }
 });
 
 
 router.get('/export', adminAuth, async (req, res) => {
   try {
-    const { type = 'daily', date, month, year } = req.query;
+    const {
+      type = 'daily', date, month, year
+    } = req.query;
     const selectedDate = date || getFormattedDate();
     const selectedYear = parseInt(year) || new Date().getFullYear();
     const selectedMonth = parseInt(month) || (new Date().getMonth() + 1);
@@ -914,19 +1048,28 @@ router.get('/export', adminAuth, async (req, res) => {
     let reportTitle = '';
 
     if (type === 'daily') {
-      query = { date: selectedDate };
+      query = {
+        date: selectedDate
+      };
       reportTitle = `Daily Attendance Report - ${selectedDate}`;
     } else if (type === 'monthly') {
       const monthStr = String(selectedMonth).padStart(2, '0');
-      query = { date: new RegExp(`^${selectedYear}-${monthStr}-`) };
+      query = {
+        date: new RegExp(`^${selectedYear}-${monthStr}-`)
+      };
       reportTitle = `Monthly Attendance Report - ${selectedMonth}/${selectedYear}`;
     } else if (type === 'yearly') {
-      query = { date: new RegExp(`^${selectedYear}-`) };
+      query = {
+        date: new RegExp(`^${selectedYear}-`)
+      };
       reportTitle = `Yearly Attendance Report - ${selectedYear}`;
     }
 
     const attendanceDocs = await Attendance.find(query)
-      .sort({ date: 1, roomNumber: 1 })
+      .sort({
+        date: 1,
+        roomNumber: 1
+      })
       .lean();
 
     const userProfiles = await User.find({})
@@ -971,7 +1114,9 @@ router.get('/export', adminAuth, async (req, res) => {
     if (type === 'monthly') {
       const monthStr = String(selectedMonth).padStart(2, '0');
       const lastDay = new Date(selectedYear, selectedMonth, 0).getDate();
-      const reportDates = Array.from({ length: lastDay }, (_, index) => (
+      const reportDates = Array.from({
+        length: lastDay
+      }, (_, index) => (
         `${selectedYear}-${monthStr}-${String(index + 1).padStart(2, '0')}`
       ));
       const residents = userProfiles
@@ -989,9 +1134,25 @@ router.get('/export', adminAuth, async (req, res) => {
       worksheet.mergeCells(1, 1, 1, totalColumns);
       const titleCell = worksheet.getCell(1, 1);
       titleCell.value = reportTitle;
-      titleCell.font = { name: 'Arial', size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
-      titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A365D' } };
-      titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+      titleCell.font = {
+        name: 'Arial',
+        size: 16,
+        bold: true,
+        color: {
+          argb: 'FFFFFFFF'
+        }
+      };
+      titleCell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: {
+          argb: 'FF1A365D'
+        }
+      };
+      titleCell.alignment = {
+        horizontal: 'center',
+        vertical: 'middle'
+      };
       worksheet.getRow(1).height = 35;
 
       const headers = ['Roll No', 'Student', 'Room No', 'Full Name', 'Email', 'Phone', ...matrix.dates.map(day => day.label), 'Total Present'];
@@ -999,14 +1160,51 @@ router.get('/export', adminAuth, async (req, res) => {
       headerRow.values = headers;
       headerRow.height = 28;
       headerRow.eachCell((cell) => {
-        cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2B4C7E' } };
-        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        cell.font = {
+          name: 'Arial',
+          size: 10,
+          bold: true,
+          color: {
+            argb: 'FFFFFFFF'
+          }
+        };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: {
+            argb: 'FF2B4C7E'
+          }
+        };
+        cell.alignment = {
+          horizontal: 'center',
+          vertical: 'middle',
+          wrapText: true
+        };
         cell.border = {
-          top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-          bottom: { style: 'medium', color: { argb: 'FF0F172A' } },
-          left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-          right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+          top: {
+            style: 'thin',
+            color: {
+              argb: 'FFCBD5E1'
+            }
+          },
+          bottom: {
+            style: 'medium',
+            color: {
+              argb: 'FF0F172A'
+            }
+          },
+          left: {
+            style: 'thin',
+            color: {
+              argb: 'FFCBD5E1'
+            }
+          },
+          right: {
+            style: 'thin',
+            color: {
+              argb: 'FFCBD5E1'
+            }
+          }
         };
       });
 
@@ -1024,16 +1222,56 @@ router.get('/export', adminAuth, async (req, res) => {
         ];
         row.eachCell((cell, colNum) => {
           const value = String(cell.value || '');
-          cell.font = { name: 'Arial', size: 10 };
-          cell.alignment = { horizontal: colNum >= 7 ? 'center' : 'left', vertical: 'middle' };
-          cell.border = {
-            top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-            bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-            left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-            right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
+          cell.font = {
+            name: 'Arial',
+            size: 10
           };
-          if (value === 'P') cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF16A34A' } };
-          if (value === 'A') cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFDC2626' } };
+          cell.alignment = {
+            horizontal: colNum >= 7 ? 'center' : 'left',
+            vertical: 'middle'
+          };
+          cell.border = {
+            top: {
+              style: 'thin',
+              color: {
+                argb: 'FFE2E8F0'
+              }
+            },
+            bottom: {
+              style: 'thin',
+              color: {
+                argb: 'FFE2E8F0'
+              }
+            },
+            left: {
+              style: 'thin',
+              color: {
+                argb: 'FFE2E8F0'
+              }
+            },
+            right: {
+              style: 'thin',
+              color: {
+                argb: 'FFE2E8F0'
+              }
+            }
+          };
+          if (value === 'P') cell.font = {
+            name: 'Arial',
+            size: 10,
+            bold: true,
+            color: {
+              argb: 'FF16A34A'
+            }
+          };
+          if (value === 'A') cell.font = {
+            name: 'Arial',
+            size: 10,
+            bold: true,
+            color: {
+              argb: 'FFDC2626'
+            }
+          };
         });
       });
 
@@ -1041,20 +1279,45 @@ router.get('/export', adminAuth, async (req, res) => {
         worksheet.getRow(4).values = ['No residents found for this monthly report.'];
       }
 
-      worksheet.columns = [
-        { width: 18 },
-        { width: 20 },
-        { width: 18 },
-        { width: 24 },
-        { width: 28 },
-        { width: 18 },
-        ...matrix.dates.map(() => ({ width: 12 })),
-        { width: 18 }
+      worksheet.columns = [{
+          width: 18
+        },
+        {
+          width: 20
+        },
+        {
+          width: 18
+        },
+        {
+          width: 24
+        },
+        {
+          width: 28
+        },
+        {
+          width: 18
+        },
+        ...matrix.dates.map(() => ({
+          width: 12
+        })),
+        {
+          width: 18
+        }
       ];
-      worksheet.views = [{ state: 'frozen', xSplit: 6, ySplit: 3 }];
+      worksheet.views = [{
+        state: 'frozen',
+        xSplit: 6,
+        ySplit: 3
+      }];
       worksheet.autoFilter = {
-        from: { row: 3, column: 1 },
-        to: { row: 3, column: totalColumns }
+        from: {
+          row: 3,
+          column: 1
+        },
+        to: {
+          row: 3,
+          column: totalColumns
+        }
       };
 
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -1071,9 +1334,25 @@ router.get('/export', adminAuth, async (req, res) => {
     worksheet.mergeCells('A1', 'I1');
     const titleCell = worksheet.getCell('A1');
     titleCell.value = reportTitle;
-    titleCell.font = { name: 'Arial', size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
-    titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A365D' } };
-    titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    titleCell.font = {
+      name: 'Arial',
+      size: 16,
+      bold: true,
+      color: {
+        argb: 'FFFFFFFF'
+      }
+    };
+    titleCell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: {
+        argb: 'FF1A365D'
+      }
+    };
+    titleCell.alignment = {
+      horizontal: 'center',
+      vertical: 'middle'
+    };
     worksheet.getRow(1).height = 35;
 
     const headers = ['Date', 'Room No', 'Roll No', 'Email', 'Username', 'Full Name', 'College Name', 'Status', 'Marked By'];
@@ -1081,14 +1360,50 @@ router.get('/export', adminAuth, async (req, res) => {
     const styleHeaderRow = (row) => {
       row.height = 24;
       row.eachCell((cell) => {
-        cell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2B4C7E' } };
-        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.font = {
+          name: 'Arial',
+          size: 11,
+          bold: true,
+          color: {
+            argb: 'FFFFFFFF'
+          }
+        };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: {
+            argb: 'FF2B4C7E'
+          }
+        };
+        cell.alignment = {
+          horizontal: 'center',
+          vertical: 'middle'
+        };
         cell.border = {
-          top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-          bottom: { style: 'medium', color: { argb: 'FF0F172A' } },
-          left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-          right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+          top: {
+            style: 'thin',
+            color: {
+              argb: 'FFCBD5E1'
+            }
+          },
+          bottom: {
+            style: 'medium',
+            color: {
+              argb: 'FF0F172A'
+            }
+          },
+          left: {
+            style: 'thin',
+            color: {
+              argb: 'FFCBD5E1'
+            }
+          },
+          right: {
+            style: 'thin',
+            color: {
+              argb: 'FFCBD5E1'
+            }
+          }
         };
       });
     };
@@ -1096,9 +1411,25 @@ router.get('/export', adminAuth, async (req, res) => {
     const styleSectionRow = (row, color = 'FF334155') => {
       row.height = 24;
       row.eachCell((cell) => {
-        cell.font = { name: 'Arial', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: color } };
-        cell.alignment = { horizontal: 'left', vertical: 'middle' };
+        cell.font = {
+          name: 'Arial',
+          size: 12,
+          bold: true,
+          color: {
+            argb: 'FFFFFFFF'
+          }
+        };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: {
+            argb: color
+          }
+        };
+        cell.alignment = {
+          horizontal: 'left',
+          vertical: 'middle'
+        };
       });
     };
 
@@ -1127,17 +1458,50 @@ router.get('/export', adminAuth, async (req, res) => {
 
       row.height = 30;
       row.eachCell((cell, colNum) => {
-        cell.font = { name: 'Arial', size: 10 };
-        cell.alignment = { vertical: 'middle', horizontal: colNum === 8 ? 'center' : 'left' };
+        cell.font = {
+          name: 'Arial',
+          size: 10
+        };
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: colNum === 8 ? 'center' : 'left'
+        };
         cell.border = {
-          top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-          bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-          left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-          right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
+          top: {
+            style: 'thin',
+            color: {
+              argb: 'FFE2E8F0'
+            }
+          },
+          bottom: {
+            style: 'thin',
+            color: {
+              argb: 'FFE2E8F0'
+            }
+          },
+          left: {
+            style: 'thin',
+            color: {
+              argb: 'FFE2E8F0'
+            }
+          },
+          right: {
+            style: 'thin',
+            color: {
+              argb: 'FFE2E8F0'
+            }
+          }
         };
 
         if (colNum === 8) {
-          cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: statusColor } };
+          cell.font = {
+            name: 'Arial',
+            size: 10,
+            bold: true,
+            color: {
+              argb: statusColor
+            }
+          };
         }
       });
     };
@@ -1175,7 +1539,10 @@ router.get('/export', adminAuth, async (req, res) => {
         rowNumber += 1;
       });
     } else if (type === 'yearly') {
-      const monthFormatter = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' });
+      const monthFormatter = new Intl.DateTimeFormat('en-IN', {
+        month: 'long',
+        year: 'numeric'
+      });
       const recordsByMonth = records.reduce((groups, rec) => {
         const monthKey = rec.date.slice(0, 7);
         if (!groups[monthKey]) groups[monthKey] = {};
@@ -1206,16 +1573,33 @@ router.get('/export', adminAuth, async (req, res) => {
       worksheet.getRow(rowNumber).values = ['No attendance records found for this report.'];
     }
 
-    worksheet.columns = [
-      { width: 14 },
-      { width: 14 },
-      { width: 14 },
-      { width: 28 },
-      { width: 16 },
-      { width: 24 },
-      { width: 30 },
-      { width: 14 },
-      { width: 16 }
+    worksheet.columns = [{
+        width: 14
+      },
+      {
+        width: 14
+      },
+      {
+        width: 14
+      },
+      {
+        width: 28
+      },
+      {
+        width: 16
+      },
+      {
+        width: 24
+      },
+      {
+        width: 30
+      },
+      {
+        width: 14
+      },
+      {
+        width: 16
+      }
     ];
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -1225,7 +1609,10 @@ router.get('/export', adminAuth, async (req, res) => {
     res.end();
   } catch (error) {
     console.error('Error exporting attendance Excel:', error);
-    res.status(500).json({ message: 'Server error exporting Excel', error: error.message });
+    res.status(500).json({
+      message: 'Server error exporting Excel',
+      error: error.message
+    });
   }
 });
 
