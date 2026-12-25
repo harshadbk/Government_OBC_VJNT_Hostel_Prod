@@ -68,7 +68,7 @@ flowchart TD
   - Flexible room allocation algorithm supporting room-wise capacity overrides.
   - Comprehensive student directory with search, filter, and sorting by roll number.
 - 📋 **Automated Attendance System (`/attendance`)**:
-  - Dynamic attendance window enforcement (e.g. evening roll call hours).
+  - Admins can mark or correct today's attendance during the configurable IST time window (start/end minutes in `backend/routes/attendanceRoutes.js`).
   - One-click bulk present/absent tagging.
   - **Excel Audit Exporter**: One-click download of styled, audit-ready monthly/daily attendance reports (`.xlsx`).
 - 🚪 **Leave Approval Desk (`/leaves`)**: Real-time review, approval, or rejection of student leave applications with instant status synchronization.

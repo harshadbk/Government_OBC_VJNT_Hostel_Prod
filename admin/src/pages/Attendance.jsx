@@ -5,7 +5,6 @@ import {
   FiCalendar, 
   FiCheckCircle, 
   FiClock, 
-  FiLock, 
   FiDownload, 
   FiHome, 
   FiUserCheck, 
@@ -16,19 +15,25 @@ import {
   FiSquare,
   FiRefreshCw
 } from 'react-icons/fi';
-import { useToastMessage } from '../utils/toast';
+import toast, { useToastMessage } from '../utils/toast';
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '';
 
-const getLocalDateString = (date = new Date()) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
+const getISTDateString = (date = new Date()) => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(date);
+  const year = parts.find((part) => part.type === 'year')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  const day = parts.find((part) => part.type === 'day')?.value;
   return `${year}-${month}-${day}`;
 };
 
 function Attendance({ onLogout }) {
-  const [todayDate] = useState(() => getLocalDateString());
+  const [todayDate] = useState(() => getISTDateString());
   const [exportDate, setExportDate] = useState(todayDate);
   const [summary, setSummary] = useState(null);
   const [rooms, setRooms] = useState([]);
@@ -172,13 +177,20 @@ function Attendance({ onLogout }) {
         return;
       }
 
-      setSaveMessage('Attendance saved successfully!');
-      setSaveMessageType('success');
+      const activeRoomIndex = rooms.findIndex(
+        (room) => String(room.roomNumber).trim() === String(activeRoom).trim()
+      );
+      const nextRoom = activeRoomIndex >= 0 ? rooms[activeRoomIndex + 1] : null;
+      toast.success(nextRoom
+        ? `Room ${activeRoom} saved. Opening Room ${nextRoom.roomNumber}.`
+        : 'Attendance saved successfully. All rooms have been reviewed.');
       fetchSummary(todayDate);
-      
-      setTimeout(() => {
-        openRoomModal(activeRoom);
-      }, 1000);
+
+      if (nextRoom) {
+        openRoomModal(nextRoom.roomNumber);
+      } else {
+        setActiveRoom(null);
+      }
     } catch (err) {
       console.error(err);
       setSaveMessage('Error saving attendance.');
@@ -224,7 +236,7 @@ function Attendance({ onLogout }) {
             <p className="eyebrow">Daily Operation & Monitoring</p>
             <h2>Attendance Management</h2>
             <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: '0.88rem' }}>
-              Marking is available only for today ({todayDate}) between 8:00 PM and 12:00 AM.
+              Attendance can be marked or corrected for today during the configured time window.
             </p>
           </div>
           <div className="topbar-actions" style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
@@ -302,7 +314,7 @@ function Attendance({ onLogout }) {
           <div>
             <h3 style={{ margin: 0 }}>Attendance Reports Export</h3>
             <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: '0.85rem' }}>
-              Select a report date here only for download. Past dates cannot be edited from attendance marking.
+              Select a report date here only for download. Attendance marking is available for today during its configured time window.
             </p>
           </div>
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', width: '100%', justifyContent: 'flex-end' }}>
@@ -358,11 +370,7 @@ function Attendance({ onLogout }) {
                     <h4 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                       <FiHome style={{ color: 'var(--accent-1)' }} /> Room {rm.roomNumber}
                     </h4>
-                    {rm.isLocked ? (
-                      <span title="Attendance Locked (Passed 2h window)" style={{ color: '#f87171', display: 'flex', alignItems: 'center', gap: '3px', fontSize: '0.8rem', background: 'rgba(248,113,113,0.1)', padding: '2px 8px', borderRadius: '999px' }}>
-                        <FiLock /> Locked
-                      </span>
-                    ) : rm.status === 'Completed' ? (
+                    {rm.status === 'Completed' ? (
                       <span style={{ color: '#34d399', display: 'flex', alignItems: 'center', gap: '3px', fontSize: '0.8rem', background: 'rgba(52,211,153,0.1)', padding: '2px 8px', borderRadius: '999px' }}>
                         <FiCheckCircle /> Done
                       </span>
@@ -407,7 +415,7 @@ function Attendance({ onLogout }) {
                     <FiHome style={{ color: 'var(--accent-1)' }} /> Room {activeRoom} Attendance ({todayDate})
                   </h3>
                   <p style={{ margin: '2px 0 0', fontSize: '0.85rem', color: 'var(--muted)' }}>
-                    Check residents who are Present physically. Unchecked students will be marked Absent.
+                    Check residents who are Present physically. Unchecked students will be marked Absent. The next room opens after saving.
                   </p>
                 </div>
                 <button className="icon-btn" onClick={() => setActiveRoom(null)}><FiX /></button>
@@ -423,16 +431,10 @@ function Attendance({ onLogout }) {
                   </div>
                 ) : (
                   <>
-                    {/* Lock Status Warning */}
-                    {roomData.isLocked ? (
-                      <div style={{ padding: '0.9rem 1.2rem', borderRadius: '14px', background: 'rgba(248,113,113,0.1)', border: '1px solid rgba(248,113,113,0.2)', color: '#f87171', display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.9rem' }}>
-                        <FiLock style={{ fontSize: '1.2rem' }} />
-                        <span>Attendance is locked outside the 8:00 PM to 12:00 AM marking window.</span>
-                      </div>
-                    ) : roomData.firstSavedAt ? (
+                    {roomData.firstSavedAt ? (
                       <div style={{ padding: '0.75rem 1rem', borderRadius: '12px', background: 'rgba(77, 132, 224,0.08)', border: '1px solid rgba(77, 132, 224,0.15)', color: 'var(--accent-1)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         <FiClock />
-                        <span>First saved at {new Date(roomData.firstSavedAt).toLocaleTimeString()}. Editable only between 8:00 PM and 12:00 AM today.</span>
+                        <span>First saved at {new Date(roomData.firstSavedAt).toLocaleTimeString()}. Attendance can be corrected during the configured time window.</span>
                       </div>
                     ) : null}
 
@@ -458,7 +460,7 @@ function Attendance({ onLogout }) {
                         return (
                           <div 
                             key={student._id}
-                            onClick={() => !roomData.isLocked && handleToggleStudent(student._id)}
+                            onClick={() => handleToggleStudent(student._id)}
                             style={{
                               display: 'flex',
                               alignItems: 'center',
@@ -467,7 +469,7 @@ function Attendance({ onLogout }) {
                               borderRadius: '14px',
                               background: isPresent ? 'rgba(52, 211, 153, 0.08)' : 'rgba(248, 113, 113, 0.06)',
                               border: isPresent ? '1px solid rgba(52, 211, 153, 0.25)' : '1px solid rgba(248, 113, 113, 0.15)',
-                              cursor: roomData.isLocked ? 'not-allowed' : 'pointer',
+                              cursor: 'pointer',
                               transition: 'all 0.15s ease'
                             }}
                           >
@@ -476,7 +478,6 @@ function Attendance({ onLogout }) {
                                 type="checkbox" 
                                 checked={isPresent} 
                                 onChange={() => {}}
-                                disabled={roomData.isLocked}
                                 style={{ width: '20px', height: '20px', accentColor: '#34d399', cursor: 'pointer' }}
                               />
                               <div>
@@ -515,7 +516,7 @@ function Attendance({ onLogout }) {
                   <button
                     className="primary-btn save-attendance-btn"
                     onClick={handleSaveAttendance}
-                    disabled={saving || roomData?.isLocked}
+                    disabled={saving}
                     aria-live="polite"
                   >
                     {saving ? (

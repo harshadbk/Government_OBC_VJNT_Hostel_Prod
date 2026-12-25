@@ -8,6 +8,8 @@ import LeaveApplication from '../models/LeaveApplication.js';
 const router = express.Router();
 const ROOM_COUNT = 20;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const ATTENDANCE_WINDOW_START_MINUTES = 20 * 60;
+const ATTENDANCE_WINDOW_END_MINUTES = 2 * 60 + 1;
 
 const authMiddleware = (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -59,6 +61,19 @@ const getFormattedDate = (dateObj = new Date()) => {
   return `${year}-${month}-${day}`;
 };
 
+export const getISTDateString = (dateObj = new Date()) => {
+  const dateParts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(dateObj);
+  const year = dateParts.find((part) => part.type === 'year')?.value;
+  const month = dateParts.find((part) => part.type === 'month')?.value;
+  const day = dateParts.find((part) => part.type === 'day')?.value;
+  return `${year}-${month}-${day}`;
+};
+
 const normalizeDateString = (dateValue) => {
   if (!dateValue) return null;
   if (typeof dateValue === 'string') {
@@ -84,18 +99,31 @@ const normalizeRoomNumber = (roomNumber) => {
 };
 
 const normalizeDate = (date) => {
-  const targetDate = date || getFormattedDate();
+  const targetDate = date || getISTDateString();
   return DATE_PATTERN.test(targetDate) ? targetDate : null;
 };
 
-const isAttendanceWindowOpen = (dateObj = new Date()) => {
-  const istDate = new Date(
-    dateObj.toLocaleString("en-US", { timeZone: "Asia/Kolkata" })
-  );
-  const hour = istDate.getHours();
-  const minute = istDate.getMinutes();
+export const isAttendanceDateEditable = (targetDate, todayDate = getISTDateString()) =>
+  DATE_PATTERN.test(targetDate) && targetDate === todayDate;
+
+export const isAttendanceWindowOpen = (dateObj = new Date()) => {
+  const timeParts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(dateObj);
+  const hour = Number(timeParts.find((part) => part.type === 'hour')?.value);
+  const minute = Number(timeParts.find((part) => part.type === 'minute')?.value);
   const currentMinutes = hour * 60 + minute;
-  return currentMinutes >= 1260 && currentMinutes < 1440;
+
+  if (ATTENDANCE_WINDOW_START_MINUTES === ATTENDANCE_WINDOW_END_MINUTES) return false;
+  if (ATTENDANCE_WINDOW_START_MINUTES < ATTENDANCE_WINDOW_END_MINUTES) {
+    return currentMinutes >= ATTENDANCE_WINDOW_START_MINUTES &&
+      currentMinutes < ATTENDANCE_WINDOW_END_MINUTES;
+  }
+  return currentMinutes >= ATTENDANCE_WINDOW_START_MINUTES ||
+    currentMinutes < ATTENDANCE_WINDOW_END_MINUTES;
 };
 
 const getDatesInRange = (startDate, endDate) => {
@@ -277,12 +305,6 @@ const buildAttendanceMatrix = (students, records, reportDates) => {
   return { dates, rows };
 };
 
-const isRecordLocked = (firstSavedAt) => {
-  if (!firstSavedAt) return false;
-  return !isAttendanceWindowOpen();
-};
-
-
 router.get('/summary', adminAuth, async (req, res) => {
   try {
     const targetDate = normalizeDate(req.query.date);
@@ -330,7 +352,6 @@ router.get('/summary', adminAuth, async (req, res) => {
       else pendingRooms++;
 
       const firstSavedAt = dailyDoc ? dailyDoc.firstSavedAt : null;
-      const locked = isRecordLocked(firstSavedAt);
 
       roomOverview.push({
         roomNumber: roomNumStr,
@@ -339,7 +360,7 @@ router.get('/summary', adminAuth, async (req, res) => {
         absentCount,
         markedCount,
         status: isCompleted ? 'Completed' : 'Pending',
-        isLocked: locked,
+        isLocked: !isAttendanceWindowOpen(),
         firstSavedAt
       });
     }
@@ -560,7 +581,6 @@ router.get('/room/:roomNumber', adminAuth, async (req, res) => {
     );
 
     const firstSavedAt = attendanceDoc ? attendanceDoc.firstSavedAt : null;
-    const locked = isRecordLocked(firstSavedAt);
 
     const students = roomUsers.map(user => {
       const username = String(user.username || '').trim().toLowerCase();
@@ -577,7 +597,7 @@ router.get('/room/:roomNumber', adminAuth, async (req, res) => {
       roomNumber: cleanRoomNum,
       date: targetDate,
       firstSavedAt,
-      isLocked: locked,
+      isLocked: !isAttendanceWindowOpen(),
       totalStudents: roomUsers.length,
       students
     });
@@ -600,30 +620,17 @@ router.post('/room/:roomNumber', adminAuth, async (req, res) => {
     if (!targetDate) {
       return res.status(400).json({ message: 'Date must be in YYYY-MM-DD format.' });
     }
-    const todayDate = getFormattedDate();
-    if (targetDate !== todayDate) {
-      return res.status(403).json({ message: 'Attendance can be marked only for today. Use reports to view/download older attendance.' });
+    const todayDate = getISTDateString();
+    if (!isAttendanceDateEditable(targetDate, todayDate)) {
+      return res.status(403).json({ message: 'Attendance can only be marked or updated for today.' });
     }
     if (!isAttendanceWindowOpen()) {
-      return res.status(403).json({ message: 'Attendance can be marked or edited only between 8:00 PM and 12:00 AM.' });
+      return res.status(403).json({ message: 'Attendance can only be marked or edited during the configured IST time window.' });
     }
 
-    // Check existing attendance for lock state
     const existingDoc = await Attendance.findOne({
       date: targetDate
     }).lean();
-
-    if (existingDoc) {
-      const firstSavedAt = existingDoc.firstSavedAt;
-      const locked = isRecordLocked(firstSavedAt);
-
-      if (locked) {
-        return res.status(403).json({
-          message: 'Attendance for this room is locked outside the 8:00 PM to 12:00 AM attendance window.',
-          isLocked: true
-        });
-      }
-    }
 
     // Get all students in this room
     const roomUsers = await User.find({ roomNumber: cleanRoomNum }).select('_id username').lean();
