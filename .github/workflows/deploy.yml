@@ -44,8 +44,9 @@ jobs:
 
                 cd /home/ec2-user/Government_OBC_VJNT_Hostel_Prod
 
-                git pull --ff-only origin master
-
-                echo "Deployment successful!"
-                git log -1 --oneline
+               git pull --ff-only origin master
+               pm2 restart all
+               echo "Deployment successful!"
+               git log -1 --oneline
+               pm2 list
               '
