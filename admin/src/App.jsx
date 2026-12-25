@@ -10,6 +10,7 @@ import NoticeBoard from './pages/NoticeBoard';
 import Uploads from './pages/Uploads';
 import AdminCommunity from './pages/Community';
 import Complaints from './pages/Complaints';
+import LostFoundActivity from './pages/LostFoundActivity';
 import './css/Global.css';
 import Toaster from './components/Toaster';
 import ScrollToTop from './components/ScrollToTop';
@@ -79,6 +80,7 @@ function App() {
         <Route path="/staff" element={<ProtectedRoute allowedRoles={['admin']} onLogout={handleLogout} fallbackPath="/login"><StaffManagement onLogout={handleLogout} /></ProtectedRoute>} />
         <Route path="/community" element={<ProtectedRoute allowedRoles={['admin']} onLogout={handleLogout} fallbackPath="/login"><AdminCommunity onLogout={handleLogout} /></ProtectedRoute>} />
         <Route path="/complaints" element={<ProtectedRoute allowedRoles={['admin']} onLogout={handleLogout} fallbackPath="/login"><Complaints onLogout={handleLogout} /></ProtectedRoute>} />
+        <Route path="/lost-found" element={<ProtectedRoute allowedRoles={['admin']} onLogout={handleLogout} fallbackPath="/login"><LostFoundActivity onLogout={handleLogout} /></ProtectedRoute>} />
         <Route path="/attendance" element={<ProtectedRoute allowedRoles={['admin', 'attendance_taker']} onLogout={handleLogout} fallbackPath="/login"><Attendance onLogout={handleLogout} /></ProtectedRoute>} />
         <Route path="/attendance-visuals" element={<ProtectedRoute allowedRoles={['admin', 'attendance_taker']} onLogout={handleLogout} fallbackPath="/login"><AttendanceVisuals onLogout={handleLogout} /></ProtectedRoute>} />
         <Route path="/leaves" element={<ProtectedRoute allowedRoles={['admin']} onLogout={handleLogout} fallbackPath="/login"><LeaveManagement onLogout={handleLogout} /></ProtectedRoute>} />

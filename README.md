@@ -75,6 +75,7 @@ flowchart TD
 - 📢 **Notice Board Control (`/notices`)**: Broadcast official circulars, event announcements, and hostel notices instantly.
 - 📁 **Document Verification Desk (`/uploads`)**: Centralized verification of student-submitted identity and academic documents.
 - 👔 **Staff Directory (`/staff`)**: Manage records for hostel wardens, rectors, security officers, and kitchen staff.
+- 🔎 **Lost & Found Activity (`/lost-found`)**: Review all lost/found posts, status totals, and resident response history.
 
 ---
 
@@ -213,6 +214,8 @@ npm run dev
 | `/api/lost-found/:id/responses/:responseId` | `PATCH` | Post owner / response author | Mark a response contacted or declined, or withdraw it |
 | `/api/lost-found/mine` | `GET` | Student | View your posts, received messages, and responses |
 | `/api/lost-found/:id/status` | `PATCH` | Post owner | Mark an item returned, close, or reopen its post |
+| `/api/lost-found/admin/all` | `GET` | Admin | View filtered posts and Lost & Found activity totals |
+| `/api/lost-found/admin/:id` | `GET` | Admin | View one post's response history without private contact details |
 
 ---
 

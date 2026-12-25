@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { FiGrid, FiUsers, FiUserPlus, FiSettings, FiLogOut, FiSun, FiMoon, FiBell, FiUpload, FiCheckSquare, FiClipboard, FiMessageSquare, FiAlertCircle, FiMessageCircle } from 'react-icons/fi';
+import { FiGrid, FiUsers, FiUserPlus, FiSettings, FiLogOut, FiSun, FiMoon, FiBell, FiUpload, FiCheckSquare, FiClipboard, FiMessageSquare, FiAlertCircle, FiMessageCircle, FiPackage } from 'react-icons/fi';
 import { useEffect, useState, useRef } from 'react';
 import toast from '../utils/toast';
 
@@ -85,6 +85,7 @@ function Sidebar({ onLogout }) {
             </span>
           )}
         </NavLink>}
+        {!isAttendanceTaker && <NavLink to="/lost-found"><FiPackage /> Lost &amp; Found</NavLink>}
         {!isAttendanceTaker && <NavLink to="/users"><FiUsers /> Users</NavLink>}
         <NavLink to="/attendance"><FiCheckSquare /> Attendance</NavLink>
         <NavLink to="/attendance-visuals"><FiCheckSquare /> Attendance Visuals</NavLink>

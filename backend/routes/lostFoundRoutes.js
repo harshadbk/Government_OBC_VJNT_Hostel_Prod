@@ -1,6 +1,6 @@
 import express from 'express';
 import mongoose from 'mongoose';
-import authMiddleware, { optionalAuth } from '../middleware/authMiddleware.js';
+import authMiddleware, { adminAuth, optionalAuth } from '../middleware/authMiddleware.js';
 import LostFoundItem from '../models/LostFoundItem.js';
 import LostFoundResponse from '../models/LostFoundResponse.js';
 import User from '../models/User.js';
@@ -148,6 +148,105 @@ router.get('/mine', authMiddleware, async (req, res) => {
   } catch (error) {
     console.error('Failed to fetch a student Lost & Found activity:', error);
     res.status(500).json({ message: 'Failed to fetch your Lost & Found activity.' });
+  }
+});
+
+router.get('/admin/all', adminAuth, async (req, res) => {
+  try {
+    const { type = 'All', status = 'All', search, page = 1, limit = 25 } = req.query;
+    if (type !== 'All' && !ITEM_TYPES.includes(type)) {
+      return res.status(400).json({ message: 'Type must be Lost, Found, or All.' });
+    }
+    if (status !== 'All' && !ITEM_STATUSES.includes(status)) {
+      return res.status(400).json({ message: 'Status must be Open, Returned, Closed, or All.' });
+    }
+
+    const filter = {};
+    if (type !== 'All') filter.type = type;
+    if (status !== 'All') filter.status = status;
+    if (typeof search === 'string' && search.trim()) {
+      const searchExpression = new RegExp(escapeRegExp(search.trim()), 'i');
+      filter.$or = [
+        { title: searchExpression },
+        { description: searchExpression },
+        { location: searchExpression },
+        { posterName: searchExpression }
+      ];
+    }
+
+    const safePage = Math.max(Number.parseInt(page, 10) || 1, 1);
+    const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 25, 1), 100);
+    const [items, total, statusCounts, typeCounts] = await Promise.all([
+      LostFoundItem.find(filter)
+        .select('-__v')
+        .sort({ createdAt: -1 })
+        .skip((safePage - 1) * safeLimit)
+        .limit(safeLimit)
+        .lean(),
+      LostFoundItem.countDocuments(filter),
+      LostFoundItem.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+      LostFoundItem.aggregate([{ $group: { _id: '$type', count: { $sum: 1 } } }])
+    ]);
+    const itemIds = items.map((item) => item._id);
+    const responseCounts = await LostFoundResponse.aggregate([
+      { $match: { itemId: { $in: itemIds } } },
+      { $group: { _id: '$itemId', count: { $sum: 1 } } }
+    ]);
+    const countsByItem = new Map(responseCounts.map((row) => [row._id.toString(), row.count]));
+    const countMap = (rows) => Object.fromEntries(rows.map((row) => [row._id, row.count]));
+
+    res.json({
+      success: true,
+      total,
+      page: safePage,
+      limit: safeLimit,
+      totalPages: Math.ceil(total / safeLimit),
+      stats: {
+        total: statusCounts.reduce((sum, row) => sum + row.count, 0),
+        byStatus: countMap(statusCounts),
+        byType: countMap(typeCounts)
+      },
+      items: items.map((item) => ({
+        ...formatItem(item),
+        responseCount: countsByItem.get(item._id.toString()) || 0
+      }))
+    });
+  } catch (error) {
+    console.error('Failed to fetch admin Lost & Found activity:', error);
+    res.status(500).json({ message: 'Failed to fetch Lost & Found activity.' });
+  }
+});
+
+router.get('/admin/:id', adminAuth, async (req, res) => {
+  try {
+    if (invalidId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid Lost & Found post ID.' });
+    }
+    const item = await LostFoundItem.findById(req.params.id).lean();
+    if (!item) return res.status(404).json({ message: 'Lost & Found post not found.' });
+
+    const responses = await LostFoundResponse.find({ itemId: item._id })
+      .select('message status responderId createdAt')
+      .populate('responderId', 'fullName username')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.json({
+      success: true,
+      item: {
+        ...formatItem(item),
+        responses: responses.map((response) => ({
+          id: response._id.toString(),
+          message: response.message,
+          status: response.status,
+          responderName: response.responderId?.fullName || response.responderId?.username || 'Resident student',
+          createdAt: response.createdAt
+        }))
+      }
+    });
+  } catch (error) {
+    console.error('Failed to fetch admin Lost & Found post details:', error);
+    res.status(500).json({ message: 'Failed to fetch Lost & Found post details.' });
   }
 });
 
